@@ -10,11 +10,12 @@
   - `?host` تفتح شاشة المضيف، و`?join=1234` تفتح جوال اللاعب.
 
 ## ربط Firebase (للّعب من جوالات مختلفة)
-1. أنشئ مشروع في Firebase، وأضف Web app.
-2. فعّل Authentication، ثم Anonymous.
-3. أنشئ Realtime Database، وحط فيها القواعد اللي في `database.rules.json`.
-4. انسخ إعدادات الويب (مع databaseURL) في `js/firebase-config.js`.
-5. انشرها على Firebase Hosting أو GitHub Pages.
+المشروع جاهز ومربوط: `samra-game` على حساب حلالي.
+- الدخول المجهول (Anonymous) شغّال، وحسابات الضيوف تنحذف تلقائياً بعد 30 يوم.
+- Realtime Database في بلجيكا (europe-west1)، وعليها القواعد اللي في `database.rules.json`.
+- الإعدادات محطوطة في `js/firebase-config.js`.
+- إذا عدّلت `database.rules.json`، انسخه في Firebase > Realtime Database > Rules واضغط Publish.
+- الباقي: النشر على Firebase Hosting أو GitHub Pages.
 
 ## الملفات
 - `js/engine.js`: منطق اللعبة (المضيف هو الحكم).
