@@ -1,0 +1,24 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('rooms/' + $code + '/meta/host').val() === auth.uid && !newData.exists()",
+        "meta": {
+          ".write": "auth != null && (!data.exists() || data.child('host').val() === auth.uid)"
+        },
+        "state": {
+          ".write": "auth != null && root.child('rooms/' + $code + '/meta/host').val() === auth.uid"
+        },
+        "intents": {
+          "$id": {
+            ".write": "auth != null && (root.child('rooms/' + $code + '/meta/host').val() === auth.uid || (!data.exists() && newData.child('pid').val() === auth.uid))"
+          }
+        },
+        "buzz": {
+          ".write": "auth != null && (root.child('rooms/' + $code + '/meta/host').val() === auth.uid || (data.child('open').val() === true && !data.child('pid').exists() && newData.child('pid').val() === auth.uid && !data.child('locked').child(auth.uid).exists()))"
+        }
+      }
+    }
+  }
+}
