@@ -15,9 +15,46 @@
       sfx = ctx.createGain(); sfx.gain.value = muted ? 0 : 1; sfx.connect(master);
       mus = ctx.createGain(); mus.gain.value = 0; mus.connect(master);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state !== 'running') { try { var pr = ctx.resume(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} }
     return ctx;
   }
+  /* الآيفون: زر الصامت يكتم صوت المتصفح، فنحوّل الجلسة لوضع التشغيل،
+     ونشغّل مقطع صامت صغير بعنصر audio (هذا اللي يخلّي الصوت يطلع حتى والجوال على صامت) */
+  var keep = null, primed = false;
+  function silentWav() {
+    var n = 800, b = new ArrayBuffer(44 + n), v = new DataView(b);
+    function w(o, t) { for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); }
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    w(36, 'data'); v.setUint32(40, n, true);
+    for (var i = 0; i < n; i++) v.setUint8(44 + i, 128);
+    var bin = '', u = new Uint8Array(b); for (var j = 0; j < u.length; j++) bin += String.fromCharCode(u[j]);
+    return 'data:audio/wav;base64,' + btoa(bin);
+  }
+  function unlockAll() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    var a = c(); if (!a) return;
+    try { var src = a.createBufferSource(); src.buffer = a.createBuffer(1, 1, 22050); src.connect(a.destination); src.start(0); } catch (e) {}
+    try {
+      if (!keep) {
+        keep = document.createElement('audio');
+        keep.setAttribute('playsinline', ''); keep.setAttribute('x-webkit-airplay', 'deny');
+        keep.loop = true; keep.preload = 'auto'; keep.src = silentWav();
+      }
+      if (keep.paused) { var kp = keep.play(); if (kp && kp.catch) kp.catch(function () {}); }
+    } catch (e) {}
+    if (!primed && S.Speak && S.Speak.prime) { primed = true; S.Speak.prime(); }
+  }
+  /* نعيد المحاولة مع كل لمسة لين يشتغل الصوت فعلاً، ونرجّعه بعد قفل الشاشة أو المكالمة */
+  ['touchend', 'click', 'pointerup', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, function () {
+      if (!ctx || ctx.state !== 'running' || !keep || keep.paused || !primed) unlockAll();
+    }, true);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && ctx && ctx.state !== 'running') c();
+  });
   function noise() {
     if (noiseBuf) return noiseBuf;
     var a = c(), n = a.sampleRate;
@@ -173,7 +210,7 @@
   }
 
   S.Sound = {
-    unlock: function () { c(); },
+    unlock: function () { unlockAll(); },
     isMuted: function () { return muted; },
     toggle: function () {
       muted = !muted; store.setItem('samra_mute', muted ? '1' : '0');

@@ -199,19 +199,29 @@
     try { window.speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (e) {}
   }
   S.Speak = {
-    ok: function () { return !!(typeof window !== 'undefined' && window.speechSynthesis && window.SpeechSynthesisUtterance); },
+    disabled: true,
+    ok: function () { if (S.Speak.disabled) return false; return !!(typeof window !== 'undefined' && window.speechSynthesis && window.SpeechSynthesisUtterance); },
     on: function () { var ls = store(); return (ls && ls.getItem('samra_tts')) !== '0'; },
     set: function (v) { var ls = store(); if (ls) ls.setItem('samra_tts', v ? '1' : '0'); if (!v) this.stop(); },
     stop: function () { if (this.ok()) window.speechSynthesis.cancel(); },
+    /* الآيفون ما يقرا إلا إذا أول قراءة كانت من لمسة، فنقرا شي فاضي أول لمسة */
+    prime: function () {
+      if (!this.ok()) return;
+      try { if (!voice) pickVoice(); var u = new window.SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'ar-SA'; window.speechSynthesis.speak(u); } catch (e) {}
+    },
     say: function (text) {
+      if (S.Speak.disabled) return;
       if (!this.ok() || !this.on() || !text || (S.Sound && S.Sound.isMuted && S.Sound.isMuted())) return;
       var ss = window.speechSynthesis;
-      ss.cancel();
+      if (!voice) pickVoice();
       var u = new window.SpeechSynthesisUtterance(String(text).replace(/[«»"]/g, ''));
       u.lang = voice ? voice.lang : 'ar-SA';
       if (voice) u.voice = voice;
       u.rate = 0.92; u.volume = 1;
-      ss.speak(u);
+      S.Speak._u = u; /* سفاري يرمي القراءة لو ما انحفظت */
+      function go() { try { ss.resume(); } catch (e) {} ss.speak(u); }
+      /* سفاري يضيّع القراءة لو انلغت وبدت بنفس اللحظة */
+      if (ss.speaking || ss.pending) { ss.cancel(); setTimeout(go, 120); } else go();
     }
   };
 })(window.Samra = window.Samra || {});
