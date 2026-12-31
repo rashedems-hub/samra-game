@@ -1,0 +1,32 @@
+{
+  "appId": "com.rashedems.samra",
+  "appName": "سمرة",
+  "webDir": "www",
+  "backgroundColor": "#0B0E2A",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0B0E2A",
+    "preferredContentMode": "mobile"
+  },
+  "android": {
+    "backgroundColor": "#0B0E2A"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "launchAutoHide": true,
+      "backgroundColor": "#0B0E2A",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP"
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#0B0E2A",
+      "overlaysWebView": true
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_samra",
+      "iconColor": "#F4C452"
+    }
+  }
+}

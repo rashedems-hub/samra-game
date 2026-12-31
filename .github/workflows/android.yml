@@ -1,0 +1,128 @@
+name: Android app
+
+# Builds the signed .aab for Google Play and a .apk for direct testing, and
+# attaches both to a GitHub release. Run it from the Actions tab ("Run workflow").
+#
+# Needs the ANDROID_KEYSTORE_PASSWORD secret. On the first run with that secret
+# the upload key is created and saved encrypted as android/upload-key.jks.enc,
+# so keep the password safe: it is the only way to open that key.
+#
+# Uploading to Google Play happens only when you pick a track other than "none"
+# and the PLAY_SERVICE_ACCOUNT_JSON secret is set. A brand new Play app needs its
+# very first .aab uploaded by hand in Play Console.
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version shown in the store (e.g. 1.0)'
+        required: true
+        default: '1.0'
+      track:
+        description: 'Google Play track to upload to (none = only build)'
+        type: choice
+        options: [none, internal, alpha, production]
+        default: none
+      notes_ar:
+        description: 'Release notes in Arabic'
+        required: false
+        default: 'أول نسخة من سمرة'
+      notes_en:
+        description: 'Release notes in English'
+        required: false
+        default: 'First release of Samra'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+      HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run build && npx cap sync android
+      - name: Stop when the signing secret is missing
+        if: env.HAS_KEY != 'true'
+        run: |
+          echo "::error::Add the ANDROID_KEYSTORE_PASSWORD secret (Settings > Secrets and variables > Actions) and run again"
+          exit 1
+      - name: Create the upload key (first run only)
+        env:
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -f android/upload-key.jks.enc ]; then echo "upload key already saved"; exit 0; fi
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/new.jks" -storetype PKCS12 \
+            -alias upload -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass:env PASS -keypass:env PASS -dname "CN=Samra, O=Rashed, C=SA"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:PASS \
+            -in "$RUNNER_TEMP/new.jks" -out android/upload-key.jks.enc
+          rm -f "$RUNNER_TEMP/new.jks"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/upload-key.jks.enc
+          git commit -m "Save the encrypted Android upload key"
+          git push
+      - name: Decrypt upload key
+        env:
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS \
+            -in android/upload-key.jks.enc -out "$RUNNER_TEMP/upload.jks"
+      - name: Build signed bundle and APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/upload.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: ./gradlew --no-daemon bundleRelease assembleRelease
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ inputs.version_name }}
+          N: ${{ github.run_number }}
+        run: |
+          cp android/app/build/outputs/bundle/release/app-release.aab "samra-$V-$N.aab"
+          cp android/app/build/outputs/apk/release/app-release.apk "samra-$V-$N.apk"
+          gh release create "android-$N" samra-*.aab samra-*.apk \
+            --target "$GITHUB_SHA" \
+            --title "سمرة أندرويد $V ($N)" \
+            --notes "ارفع ملف .aab على Google Play Console. ملف .apk للتجربة المباشرة على الجوال."
+      - name: Remove key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+      - name: Write release notes
+        if: env.HAS_PLAY == 'true' && inputs.track != 'none'
+        env:
+          NOTES_AR: ${{ inputs.notes_ar }}
+          NOTES_EN: ${{ inputs.notes_en }}
+        run: |
+          mkdir -p whatsnew
+          printf '%s' "$NOTES_AR" | head -c 500 > whatsnew/whatsnew-ar
+          printf '%s' "$NOTES_EN" | head -c 500 > whatsnew/whatsnew-en-US
+      - name: Upload to Google Play
+        if: env.HAS_PLAY == 'true' && inputs.track != 'none'
+        uses: r0adkll/upload-google-play@v1.1.3
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.rashedems.samra
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          releaseName: ${{ inputs.version_name }} (${{ github.run_number }})
+          track: ${{ inputs.track }}
+          status: completed
+          whatsNewDirectory: whatsnew
+      - name: Play upload skipped
+        if: env.HAS_PLAY != 'true' && inputs.track != 'none'
+        run: echo "::warning::PLAY_SERVICE_ACCOUNT_JSON secret is missing, so the bundle was not uploaded. Upload the .aab from the release in Play Console."

@@ -1,9 +1,11 @@
 /* تشغيل اللعبة: صفحة البداية، المضيف، اللاعب */
 (function (S) {
   var qs = new URLSearchParams(location.search);
-  var online = !qs.has('local') && S.Firebase.configured();
+  /* S.offline: التطبيق فتح بدون نت (من app/native.js)، فنلعب على نفس الجهاز */
+  var online = !qs.has('local') && !S.offline && S.Firebase.configured();
   var app = document.getElementById('app');
-  var base = location.origin + location.pathname;
+  /* في التطبيق الرابط اللي ينمسح لازم يكون رابط الموقع، مو ملف داخل الجوال */
+  var base = S.PUBLIC_BASE || (location.origin + location.pathname);
   var suffix = online ? '' : '&local';
   document.addEventListener('pointerdown', function () { S.Sound.unlock(); }, { once: true });
 
@@ -31,10 +33,11 @@
       var game = new S.HostGame(t, { total: 15 });
       S.HostUI(stage, game, {
         joinUrl: joinUrl,
-        shortUrl: location.host + location.pathname,
-        joinText: online ? 'امسحوا الرمز بالكاميرا، أو افتحوا الرابط هذا واكتبوا رمز الغرفة. ما يحتاج تحميل.' :
+        shortUrl: S.PUBLIC_SHORT || (location.host + location.pathname),
+        joinText: S.offline ? 'ما فيه نت الحين: العب بروحك من «وضع تجربة»، وإذا رجع النت يقدر الأهل يدخلون من جوالاتهم.' : online ? 'امسحوا الرمز بالكاميرا، أو افتحوا الرابط هذا واكتبوا رمز الغرفة. ما يحتاج تحميل.' :
           'وضع التجربة: امسح الرمز أو افتح الرابط في تبويب ثاني بنفس المتصفح.'
       });
+      if (S.onHostRoom) S.onHostRoom(joinUrl, t.code, game);
       window.addEventListener('beforeunload', function (e) { if (game.s.phase !== 'lobby') { e.preventDefault(); e.returnValue = ''; } });
     }).catch(function (e) {
       stage.innerHTML = S.skyHTML() + '<div class="msg">ما قدرنا نفتح غرفة (' + S.esc(e && e.message) + '). تأكد من النت وإعدادات Firebase.</div>';

@@ -1,0 +1,30 @@
+{
+  "name": "samra-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "سمرة: مسابقات ليالي رمضان. iOS and Android apps built with Capacitor from the same web game.",
+  "scripts": {
+    "build": "node scripts/build-www.mjs",
+    "check": "node scripts/check-web.mjs",
+    "android:sync": "npm run build && npx cap sync android",
+    "ios:sync": "npm run build && npx cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/app": "8.1.3",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/haptics": "8.0.3",
+    "@capacitor/ios": "8.7.2",
+    "@capacitor/local-notifications": "8.3.2",
+    "@capacitor/share": "8.0.4",
+    "@capacitor/splash-screen": "8.0.3",
+    "@capacitor/status-bar": "8.0.6"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.2",
+    "@fontsource/lalezar": "5.3.1",
+    "@fontsource/tajawal": "5.3.1",
+    "firebase": "10.12.2",
+    "qrcode-generator": "1.4.4"
+  }
+}
