@@ -20,6 +20,7 @@ async function phone(w = 393, h = 852) {
   await pg.setViewport({ width: w, height: h, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   pg.on('pageerror', (e) => errs.push(String(e)));
   pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  pg.on('response', (r) => { if (r.status() >= 400) errs.push(r.status() + ' ' + r.url()); });
   return pg;
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
