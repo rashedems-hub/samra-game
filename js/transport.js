@@ -75,9 +75,13 @@
     init: function () {
       if (this.ready) return this.ready;
       if (!this.configured()) return Promise.reject(new Error('no-config'));
-      firebase.initializeApp(S.FIREBASE_CONFIG);
+      if (!firebase.apps.length) firebase.initializeApp(S.FIREBASE_CONFIG);
       this.db = firebase.database();
-      this.ready = firebase.auth().signInAnonymously().then(function (c) { return c.user.uid; });
+      /* إذا اللاعب داخل بحسابه نستخدمه، وإلا ندخل كضيف (مجهول) */
+      var who = S.Account ? S.Account.start() : Promise.resolve(firebase.auth().currentUser);
+      this.ready = who.then(function (u) {
+        return u ? u.uid : firebase.auth().signInAnonymously().then(function (c) { return c.user.uid; });
+      });
       return this.ready;
     },
     createHost: function () {

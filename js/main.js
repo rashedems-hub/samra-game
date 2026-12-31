@@ -26,6 +26,22 @@
       '<p class="note">' + (online ?
         'المضيف يفتح اللعبة على التلفزيون أو اللابتوب، والباقين يدخلون من جوالاتهم برمز الغرفة.' :
         'وضع التجربة: افتح المضيف في تبويب، واللاعبين في تبويبات ثانية بنفس المتصفح. للّعب من جوالات مختلفة نربط Firebase.') + '</p></div>';
+    if (!online || !S.Account || !S.Account.ok()) return;
+    var chip = document.createElement('button');
+    chip.className = 'acct-chip';
+    app.querySelector('.land-btns').after(chip);
+    var ui = S.AccountUI(app, show);
+    function show(u) {
+      chip.innerHTML = u ? '<span class="acct-dot">' + S.esc((S.Account.label(u) || '؟').trim().charAt(0)) + '</span><b>' + S.esc(S.Account.label(u)) + '</b>' :
+        '<span class="acct-dot">👤</span><b>سجّل دخول</b>';
+    }
+    chip.addEventListener('click', function () { ui.open(); });
+    show(null);
+    S.Account.start().then(function () {
+      var u = S.Account.user();
+      show(u);
+      if (!u && !S.Account.seen()) ui.open('pick');
+    });
   }
 
   function startHost() {
@@ -53,6 +69,6 @@
   function startPlayer() {
     app.className = 'phone-page';
     app.innerHTML = '<div></div>';
-    S.PlayerUI(app.firstChild, online ? function (c) { return S.Firebase.joinPlayer(c); } : S.localJoin, { code: qs.get('join') || '', onBack: S.goHome });
+    S.PlayerUI(app.firstChild, online ? function (c) { return S.Firebase.joinPlayer(c); } : S.localJoin, { code: qs.get('join') || '', name: (S.Account && S.Account.ok() && S.Account.name()) || '', onBack: S.goHome });
   }
 })(window.Samra = window.Samra || {});

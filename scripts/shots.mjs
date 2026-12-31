@@ -29,7 +29,9 @@ async function click(pg, sel) { await pg.waitForSelector(sel, { timeout: 8000 })
 const U = 'http://localhost:8099/index.html';
 
 // صفحة البداية
-let pg = await phone(); await pg.goto(U, { waitUntil: 'networkidle0' }); await shot(pg, '01-landing');
+let pg = await phone(); await pg.goto(U, { waitUntil: 'networkidle0' }); await wait(1500); await shot(pg, '01-landing');
+try { await pg.click('.acct-wrap [data-a=signup]'); await shot(pg, '01b-signup'); await pg.click('.acct-wrap [data-a=close]').catch(() => {}); } catch (e) { console.log('acct', e.message); }
+try { await pg.evaluate(() => { const w = document.querySelector('.acct-wrap'); if (w) { w.classList.remove('on'); w.innerHTML = ''; } }); await shot(pg, '01c-landing-chip'); } catch (e) {}
 // ادخل لاعب
 await pg.goto(U + '?play&local', { waitUntil: 'networkidle0' }); await shot(pg, '02-join');
 // المضيف: وضع تجربة ثم الشاشة الرئيسية (قائمة الألعاب)
