@@ -4,6 +4,8 @@ name: Screenshots
 # Builds nothing for the stores and publishes nothing.
 on:
   workflow_dispatch:
+  push:
+    branches: [app-v2]
 
 permissions:
   contents: read
