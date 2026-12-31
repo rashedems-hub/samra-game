@@ -24,7 +24,7 @@ async function phone(w = 393, h = 852) {
   return pg;
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function shot(pg, name) { await wait(900); await pg.screenshot({ path: join(out, name + '.png') }); console.log('shot', name); }
+async function shot(pg, name) { await wait(900); const f = join(out, name + '.jpg'); await pg.screenshot({ path: f, type: 'jpeg', quality: 62 }); console.log('IMG ' + name + '.jpg'); console.log(readFileSync(f).toString('base64')); }
 async function click(pg, sel) { await pg.waitForSelector(sel, { timeout: 8000 }); await pg.$eval(sel, (b) => b.click()); await wait(500); }
 const U = 'http://localhost:8099/index.html';
 
