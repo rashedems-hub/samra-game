@@ -541,8 +541,8 @@ img.pic{width:1em;height:1em;object-fit:contain;vertical-align:-.14em;display:in
 /* تعديلات بعد صور الفحص: زر الخروج ما يتغطى بالفوانيس، والبطاقة كاملة فوق الأزرار */
 .exit-btn.corner{z-index:20;background:rgba(13,16,53,.78)}
 .stage.narrow .exit-btn.corner{top:150px;right:20px}
-.stage:not(.narrow):has(.exit-btn.corner) .lantern.l1{right:180px}
-.stage:not(.narrow):has(.exit-btn.corner) .lantern.l2{right:280px}
+.stage:not(.narrow):has(.exit-btn.corner) .lantern.l1{right:180px!important}
+.stage:not(.narrow):has(.exit-btn.corner) .lantern.l2{right:280px!important}
 .stage.narrow .host-root:has(.home-card) .mode small{display:none}
 .stage.narrow .host-root:has(.home-card) .mode{padding:14px 6px 12px}
 .stage.narrow .host-root:has(.home-card) .mode .mi{font-size:48px}
@@ -553,5 +553,5 @@ img.pic{width:1em;height:1em;object-fit:contain;vertical-align:-.14em;display:in
 .stage.narrow .pn-name{font-size:36px}
 .stage.tall .host-root:has(.home-card){overflow-y:auto;scrollbar-width:none}
 .stage.tall .host-root:has(.home-card)::-webkit-scrollbar{display:none}
-.stage.tall .host-root:has(.home-card) > .snd-btns{position:sticky;bottom:0;margin-top:14px;align-self:flex-start}
-.stage.tall .host-root:has(.home-card){padding-bottom:22px}
+.stage.narrow .host-root:has(.home-card) .modes{gap:10px}
+.stage.narrow .home-card{margin-top:10px}
