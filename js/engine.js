@@ -11,18 +11,35 @@
   }
   function prepare(q) {
     var idx = shuffle([0, 1, 2, 3].slice(0, q.c.length));
-    return { text: q.q, choices: idx.map(function (i) { return q.c[i]; }), a: idx.indexOf(q.a) };
+    return { text: q.q, cat: q.cat || '', choices: idx.map(function (i) { return q.c[i]; }), a: idx.indexOf(q.a), x: q.x || (S.EXPLAIN && S.EXPLAIN[q.q]) || '' };
   }
+
+  /* بنك الأسئلة: كل لعبة تاخذ أسئلة ما طلعت قبل على هالجهاز، ولما يخلص البنك يبدأ من جديد */
+  var SEEN_KEY = 'samra_seen_v1';
+  function seenSet() { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); } catch (e) { return []; } }
+  function drawFresh(bank, n) {
+    var seen = seenSet(), fresh = bank.filter(function (q) { return seen.indexOf(q.q) < 0; });
+    var pick = shuffle(fresh).slice(0, n);
+    if (pick.length < n) {
+      seen = [];
+      var rest = shuffle(bank.filter(function (q) { return pick.indexOf(q) < 0; })).slice(0, n - pick.length);
+      pick = pick.concat(rest);
+    }
+    seen = seen.concat(pick.map(function (q) { return q.q; }));
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) {}
+    return pick;
+  }
+  S.drawFresh = drawFresh;
 
   function HostGame(transport, opt) {
     opt = opt || {};
     this.t = transport;
     this.bank = opt.questions || S.QUESTIONS;
-    this.total = Math.min(opt.total || 10, this.bank.length);
+    this.total = Math.min(opt.total || 15, this.bank.length);
     this.buzzMs = opt.buzzMs || BUZZ_MS; this.answerMs = opt.answerMs || ANSWER_MS;
     this.timer = null; this.evId = 0; this.q = null; this.remaining = 0;
     this.s = {
-      phase: 'lobby', code: transport.code, players: {}, qIndex: -1, total: this.total,
+      phase: 'lobby', mode: 'quiz', code: transport.code, players: {}, qIndex: -1, total: this.total,
       question: null, buzzedBy: null, locked: [], wrongChoices: [], picked: null, correct: null,
       deadline: 0, window: 0, event: null
     };
@@ -54,6 +71,8 @@
   P.handle = function (i) {
     if (!i || !i.type) return;
     var s = this.s, p = i.pid ? s.players[i.pid] : null;
+    if (this.handleDraw && this.handleDraw(i, p)) return;
+    if (this.handleSimul && this.handleSimul(i, p)) return;
     if (i.type === 'join') {
       if (!i.pid) return;
       if (p) { p.online = true; this.push(); return; }
@@ -89,16 +108,17 @@
     var s = this.s, p = s.players[pid], ok = choice === this.q.a;
     clearTimeout(this.timer);
     s.picked = { pid: pid, choice: choice, ok: ok };
+    var m = s.golden ? 2 : 1;
     if (ok) {
-      p.score += 100;
-      this.ev('correct', { pid: pid, delta: 100 });
+      p.score += 100 * m;
+      this.ev('correct', { pid: pid, delta: 100 * m });
       this.reveal(true);
       return;
     }
-    p.score -= 50;
+    p.score -= 50 * m;
     s.locked.push(pid);
     if (s.wrongChoices.indexOf(choice) < 0) s.wrongChoices.push(choice);
-    this.ev('wrong', { pid: pid, delta: -50 });
+    this.ev('wrong', { pid: pid, delta: -50 * m });
     this.afterMiss();
   };
   P.answerTimeout = function () {
@@ -128,14 +148,33 @@
   P.reveal = function (push) {
     var s = this.s;
     clearTimeout(this.timer);
-    s.phase = 'reveal'; s.correct = this.q.a; s.deadline = 0; s.buzzedBy = s.picked && s.picked.ok ? s.picked.pid : null;
+    s.phase = 'reveal'; s.correct = this.q.a; s.explain = this.q.x || ''; s.deadline = 0; s.buzzedBy = s.picked && s.picked.ok ? s.picked.pid : null;
     this.gate(false);
     if (push) this.push();
   };
 
+  /* شاشة اختيار اللعبة */
+  P.menu = function () {
+    var s = this.s;
+    if (!Object.keys(s.players).length) return;
+    clearTimeout(this.timer); if (this.clearDraw) this.clearDraw();
+    s.phase = 'menu'; s.question = null; s.deadline = 0; s.qIndex = -1; s.golden = false; s.explain = '';
+    this.gate(false);
+    this.push();
+  };
+  P.pick = function (mode) {
+    var m = S.modeById(mode), s = this.s;
+    if (!m.ready || Object.keys(s.players).length < (m.min || 1)) return;
+    s.mode = m.id;
+    this.restart();
+  };
   P.start = function () {
     if (!Object.keys(this.s.players).length) return;
-    this.order = shuffle(this.bank).slice(0, this.total).map(prepare);
+    if (S.TYPED[this.s.mode]) return this.startDraw();
+    if (S.SIMUL && S.SIMUL[this.s.mode]) return this.startSimul();
+    var bank = (S.BANKS && S.BANKS[this.s.mode]) || this.bank;
+    this.total = this.s.total = Math.min(15, bank.length);
+    this.order = drawFresh(bank, this.total).map(prepare);
     this.s.qIndex = -1;
     this.next();
   };
@@ -146,9 +185,12 @@
   };
   P.next = function () {
     var s = this.s;
-    if (s.phase !== 'lobby' && s.phase !== 'reveal' && s.phase !== 'final') return;
+    if (S.TYPED[s.mode]) return this.nextDraw();
+    if (S.SIMUL && S.SIMUL[s.mode]) return this.nextSimul();
+    if (['lobby', 'menu', 'reveal', 'final'].indexOf(s.phase) < 0) return;
     s.qIndex++;
-    s.buzzedBy = null; s.locked = []; s.wrongChoices = []; s.picked = null; s.correct = null;
+    s.buzzedBy = null; s.locked = []; s.wrongChoices = []; s.picked = null; s.correct = null; s.explain = '';
+    s.golden = this.total >= 5 && s.qIndex === this.total - 1;
     if (s.qIndex >= this.total) {
       clearTimeout(this.timer);
       s.phase = 'final'; s.question = null; s.deadline = 0;
@@ -157,7 +199,7 @@
       return;
     }
     this.q = this.order[s.qIndex];
-    s.question = { text: this.q.text, choices: this.q.choices };
+    s.question = { text: this.q.text, cat: this.q.cat, choices: this.q.choices };
     s.phase = 'question';
     this.arm(this.questionTimeout, this.buzzMs);
     this.gate(true);
@@ -165,5 +207,9 @@
     this.push();
   };
 
+  /* تنبيه يطلع على شاشة المضيف وجوالات الكل (مثل تذكير الفطور) */
+  P.notice = function (n) { this.s.notice = n || null; this.push(); };
+
   S.HostGame = HostGame;
 })(window.Samra = window.Samra || {});
+

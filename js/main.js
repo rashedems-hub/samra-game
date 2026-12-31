@@ -28,7 +28,7 @@
     var made = online ? S.Firebase.createHost() : Promise.resolve(S.LocalHost(S.makeCode()));
     made.then(function (t) {
       var joinUrl = base + '?join=' + t.code + suffix;
-      var game = new S.HostGame(t, { total: 10 });
+      var game = new S.HostGame(t, { total: 15 });
       S.HostUI(stage, game, {
         joinUrl: joinUrl,
         shortUrl: location.host + location.pathname,

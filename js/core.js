@@ -32,6 +32,16 @@
   S.fit = function (stage, box) {
     function f() {
       var w = box.clientWidth, h = box.clientHeight || (w * 720 / 1280);
+      /* الجوال بالطول: الشاشة تصير عمودية وتعبّي الطول كله */
+      if (!box.dataset.autoh && h > w * 1.1) {
+        var th = Math.max(1000, Math.round(720 * h / w));
+        stage.classList.add('tall');
+        stage.style.width = '720px'; stage.style.height = th + 'px';
+        stage.style.transform = 'scale(' + Math.min(w / 720, h / th) + ')';
+        return;
+      }
+      stage.classList.remove('tall');
+      stage.style.width = ''; stage.style.height = '';
       var k = box.dataset.autoh ? w / 1280 : Math.min(w / 1280, h / 720);
       stage.style.transform = 'scale(' + k + ')';
       if (box.dataset.autoh) box.style.height = (720 * k) + 'px';
