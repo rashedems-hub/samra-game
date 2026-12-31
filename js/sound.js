@@ -1,4 +1,4 @@
-/* أصوات تتولّد بالمتصفح، بدون ملفات: مؤثرات اللعبة، وخلفية لحن رمضاني أصلي أو إيقاع دف بس */
+/* مؤثرات اللعبة تتولّد بالمتصفح، والخلفية آهات بصوت بشري بدون آلات */
 (function (S) {
   var ctx = null, master = null, sfx = null, mus = null;
   var store = window.localStorage || { getItem: function () { return null; }, setItem: function () {} };
@@ -15,7 +15,7 @@
       sfx = ctx.createGain(); sfx.gain.value = muted ? 0 : 1; sfx.connect(master);
       mus = ctx.createGain(); mus.gain.value = 0; mus.connect(master);
     }
-    if (ctx.state !== 'running') { try { var pr = ctx.resume(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} }
+    if (ctx.state !== 'running' && !away) { try { var pr = ctx.resume(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} }
     return ctx;
   }
   /* الآيفون: زر الصامت يكتم صوت المتصفح، فنحوّل الجلسة لوضع التشغيل،
@@ -33,6 +33,7 @@
     return 'data:audio/wav;base64,' + btoa(bin);
   }
   function unlockAll() {
+    if (typeof away !== 'undefined' && away) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     var a = c(); if (!a) return;
     try { var src = a.createBufferSource(); src.buffer = a.createBuffer(1, 1, 22050); src.connect(a.destination); src.start(0); } catch (e) {}
@@ -52,9 +53,23 @@
       if (!ctx || ctx.state !== 'running' || !keep || keep.paused || !primed) unlockAll();
     }, true);
   });
-  document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && ctx && ctx.state !== 'running') c();
-  });
+  /* لما تطلع من اللعبة: نوقف كل الأصوات ونفك جلسة الصوت، عشان ما تبقى علامة السماعة
+     ولا ينكتم صوت التطبيقات الثانية. ونرجعها أول ما ترجع للعبة */
+  var away = false;
+  function goAway() {
+    if (away) return; away = true;
+    try { if (keep) keep.pause(); } catch (e) {}
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch (e) {}
+    try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) {}
+  }
+  function comeBack() {
+    if (!away) return; away = false;
+    if (ctx) unlockAll();
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) goAway(); else comeBack(); });
+  window.addEventListener('pagehide', goAway);
+  window.addEventListener('pageshow', function () { if (!document.hidden) comeBack(); });
   function noise() {
     if (noiseBuf) return noiseBuf;
     var a = c(), n = a.sampleRate;
@@ -96,14 +111,8 @@
   function tik(t, v, dest) { hiss(0.035, v, 5200, 2, 0, 'highpass', { at: t, node: dest }); }
   function zil(t, v, dest) { hiss(0.22, v, 7500, 3, 0, 'bandpass', { at: t, node: dest }); }
 
-  /* خلفية: لحن رمضاني أصلي على مقام الحجاز (عود وقانون) فوق إيقاع دف خليجي.
-     كل الأصوات تتولّد بالمتصفح، بدون تسجيلات ولا أغاني محفوظة الحقوق */
-  var BPM = 92, STEP = 60 / BPM / 2, timer = null, nextT = 0, step = 0, bar = 0, level = 0.5;
-  var style = store.getItem('samra_music_style') === 'daf' ? 'daf' : 'melody';
-  var PAT = [
-    ['D', '', 't', 'T', 'D', 't', 'T', ''],
-    ['D', '', 't', 'T', 'D', 'D', 'T', 't']
-  ];
+  /* خلفية: آهات بصوت بشري بدون آلات (ملف audio/ahat.m4a مولّد بالكامل، ما فيه تسجيلات لأحد) */
+  var level = 0.5, musBuf = null, musLoading = null, musSrc = null, musWant = false;
   var D4 = 293.66, plucks = {}, rev = null, drone = null;
   /* وتر منقور (Karplus-Strong): يطلع صوت قريب من العود والقانون */
   function pluckBuf(f, bright) {
@@ -138,75 +147,43 @@
     if (dest) g.connect(dest); else { g.connect(mus); g.connect(reverb()); }
     s.start(t); s.stop(t + (bright ? 2.2 : 1.6));
   }
-  function startDrone() {
-    if (drone || !ctx) return;
-    var a = ctx, g = a.createGain(), lp = a.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 520;
-    g.gain.value = 0; g.gain.setTargetAtTime(0.05, a.currentTime, 1.5);
-    lp.connect(g); g.connect(mus);
-    var os = [D4 / 4, D4 * 3 / 8].map(function (f, i) {
-      var o = a.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.detune.value = i ? 3 : -3;
-      o.connect(lp); o.start(); return o;
-    });
-    drone = { g: g, os: os };
+  function loadMusic() {
+    if (musBuf) return Promise.resolve(musBuf);
+    if (musLoading) return musLoading;
+    var a = c(); if (!a || !window.fetch) return Promise.reject();
+    musLoading = fetch('audio/ahat.m4a').then(function (r) { return r.arrayBuffer(); }).then(function (ab) {
+      return new Promise(function (ok, no) { a.decodeAudioData(ab, ok, no); });
+    }).then(function (b) { musBuf = b; return b; });
+    musLoading.catch(function () { musLoading = null; });
+    return musLoading;
   }
-  function stopDrone() {
-    if (!drone) return;
-    var d = drone; drone = null;
-    d.g.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
-    setTimeout(function () { d.os.forEach(function (o) { o.stop(); }); }, 1500);
-  }
-  /* الجمل اللحنية: [درجة بالنصف تون من ري، عدد النبضات] على الحجاز (ري، مي♭، فا#، صول، لا، سي♭، دو، ري) */
-  var R = null, PHR = [
-    [[7, 2], [5, 1], [4, 1], [5, 2], [7, 2], [8, 1], [7, 1], [5, 1], [4, 1], [1, 2], [0, 2]],
-    [[0, 1], [4, 1], [5, 1], [7, 1], [10, 2], [8, 2], [7, 1], [8, 1], [7, 1], [5, 1], [7, 4]],
-    [[12, 2], [10, 1], [8, 1], [7, 2], [5, 2], [4, 1], [5, 1], [7, 1], [5, 1], [4, 2], [1, 2]],
-    [[0, 2], [1, 1], [4, 1], [5, 2], [4, 1], [1, 1], [0, 6], [R, 2]]
-  ];
-  var ARP = [0, 4, 7, 12, 10, 7, 4, 1, 5, 8, 12, 17, 12, 8, 5, 4, 0, 4, 7, 12, 13, 12, 7, 4, 7, 5, 4, 1, 0, R, R, R];
-  var SONG = (function () {
-    var out = [];
-    PHR.forEach(function (ph) {
-      ph.forEach(function (n) {
-        for (var k = 0; k < n[1]; k++) out.push(n[0] === R ? null : { s: n[0], v: k ? 0.11 : 0.34, q: false, tr: k > 0 });
-      });
-    });
-    ARP.forEach(function (s, i) { out.push(s === R ? null : { s: s + 12, v: i % 4 ? 0.13 : 0.2, q: true }); });
-    return out;
-  })();
-  var BASS = { 0: -12, 8: -12, 16: -12, 24: -12, 32: -12, 40: -12, 48: -12, 56: -12, 64: -12, 72: -7, 80: -12, 88: -12 };
-
-  function sched() {
-    var a = ctx; if (!a) return;
-    var mel = style === 'melody', dv = mel ? 0.62 : 1;
-    while (nextT < a.currentTime + 0.25) {
-      var p = PAT[bar % 4 === 3 ? 1 : 0][step % 8];
-      if (p === 'D') dum(nextT, 0.5 * dv, mus);
-      else if (p === 'T') tak(nextT, 0.28 * dv, mus);
-      else if (p === 't') tik(nextT, 0.16 * dv, mus);
-      if (step % 8 === 0 && bar % 4 === 0) zil(nextT, 0.08, mus);
-      if (mel) {
-        var i = step % SONG.length, n = SONG[i];
-        if (n) pluck(nextT, n.s, n.v, n.q);
-        if (BASS[i] != null) pluck(nextT, BASS[i], 0.3, false);
-      }
-      step++; if (step % 8 === 0) bar++;
-      nextT += STEP;
-    }
+  /* نتجاهل أي سكون في أول وآخر الملف عشان الحلقة تدور بدون فراغ */
+  function edges(b) {
+    var d = b.getChannelData(0), n = d.length, i = 0, j = n - 1;
+    while (i < n && Math.abs(d[i]) < 0.004) i++;
+    while (j > i && Math.abs(d[j]) < 0.004) j--;
+    return [i / b.sampleRate, (j + 1) / b.sampleRate];
   }
   function startMusic() {
-    var a = c(); if (!a || timer) return;
-    nextT = a.currentTime + 0.1; step = 0; bar = 0;
-    timer = setInterval(sched, 50);
-    if (style === 'melody') startDrone();
-    mus.gain.setTargetAtTime(level, a.currentTime, 0.6);
+    musWant = true;
+    var a = c(); if (!a || musSrc) return;
+    loadMusic().then(function (b) {
+      if (!musWant || musSrc || !ctx) return;
+      var e = edges(b), s = ctx.createBufferSource();
+      s.buffer = b; s.loop = true; s.loopStart = e[0]; s.loopEnd = e[1];
+      s.connect(mus); s.start(0, e[0]);
+      musSrc = s;
+      mus.gain.cancelScheduledValues(ctx.currentTime);
+      mus.gain.setValueAtTime(0, ctx.currentTime);
+      mus.gain.setTargetAtTime(level, ctx.currentTime, 1.2);
+    }).catch(function () {});
   }
   function stopMusic() {
-    if (!ctx) return;
+    musWant = false;
+    if (!ctx || !musSrc) return;
+    var s = musSrc; musSrc = null;
     mus.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
-    var t = timer; timer = null;
-    stopDrone();
-    setTimeout(function () { if (!timer) clearInterval(t); }, 1200);
+    setTimeout(function () { try { s.stop(); } catch (e) {} }, 1200);
   }
 
   S.Sound = {
@@ -225,13 +202,10 @@
       return musicOn;
     },
     startMusic: function () { if (musicOn) startMusic(); },
-    /* نوع الخلفية: لحن (عود وقانون ودف) أو دف بس */
-    style: function () { return style; },
-    setStyle: function (v) {
-      style = v === 'daf' ? 'daf' : 'melody'; store.setItem('samra_music_style', style);
-      if (timer) { if (style === 'melody') startDrone(); else stopDrone(); }
-      return style;
-    },
+    stopMusic: function () { stopMusic(); },
+    /* نوع الخلفية: صار آهات بس (بدون آلات) */
+    style: function () { return 'ahat'; },
+    setStyle: function () { return 'ahat'; },
     /* نغمة هادية لتنبيه الفطور والأذان */
     chime: function () {
       var a = c(); if (!a) return;
@@ -241,7 +215,7 @@
     },
     mood: function (phase) {
       level = phase === 'question' || phase === 'answering' || phase === 'drawing' || phase === 'all' ? 0.22 : phase === 'final' ? 0.6 : 0.5;
-      if (ctx && timer) mus.gain.setTargetAtTime(level, ctx.currentTime, 0.4);
+      if (ctx && musSrc) mus.gain.setTargetAtTime(level, ctx.currentTime, 0.4);
     },
     /* جرس المسابقة */
     buzz: function () {

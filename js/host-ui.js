@@ -154,6 +154,9 @@
       else if (a === 'music') { S.Sound.toggleMusic(); b.classList.toggle('off', !S.Sound.musicOn()); }
       else if (a === 'settings') settings(!setEl.querySelector('.settings:not(.wide)'));
       else if (a === 'settings-close') settings(false);
+      else if (a === 'exit') exitAsk();
+      else if (a === 'exit-menu') { settings(false); game.menu(); }
+      else if (a === 'exit-home') { settings(false); if (S.goHome) S.goHome(); }
       else if (a === 'try-before') { settings(false); showNotice(S.Adhan.NOTES.before); }
       else if (a === 'try-adhan') { settings(false); showNotice(S.Adhan.NOTES.adhan); }
       else if (a === 'notice-close') showNotice(null);
@@ -195,18 +198,18 @@
       if ((st.phase === 'question' || st.phase === 'drawing' || st.phase === 'all') && st.qIndex !== lastQ) { lastQ = st.qIndex; lastTick = -1; S.Sound.question(); if (st.question && st.phase !== 'drawing') S.Speak.say(st.question.text); }
     };
     function soundBtns() {
-      return '<div class="snd-btns"><button class="adhan-chip" data-act="settings">' + chipTxt + '</button><button class="mute-btn" data-act="settings" aria-label="الإعدادات">⚙️</button><button class="mute-btn music' + (S.Sound.musicOn() ? '' : ' off') + '" data-act="music" aria-label="الخلفية">🥁</button>' +
+      return '<div class="snd-btns"><button class="adhan-chip" data-act="settings">' + chipTxt + '</button><button class="mute-btn" data-act="settings" aria-label="الإعدادات">⚙️</button><button class="mute-btn music' + (S.Sound.musicOn() ? '' : ' off') + '" data-act="music" aria-label="الخلفية">🎶</button>' +
         '<button class="mute-btn" data-act="mute" aria-label="الصوت">' + (S.Sound.isMuted() ? '🔇' : '🔊') + '</button></div>';
     }
 
     function avatar(p) {
-      return '<div class="av pop" style="--c:' + p.color + '"><span>' + esc(p.avatar) + '</span><b>' + esc(p.name) + '</b></div>';
+      return '<div class="av pop" style="--c:' + p.color + '"><span>' + S.pic(p.avatar) + '</span><b>' + esc(p.name) + '</b></div>';
     }
     function teamLobby(st, ps) {
       return '<div class="team-cols">' + S.teamTotals(st).map(function (t) {
         return '<div class="team-col" style="--t:' + t.c + '"><h4>' + t.ic + ' ' + esc(t.n) + ' <small>' + t.size + '</small></h4><div class="avatars">' +
           ps.filter(function (p) { return st.players[p.pid].team === t.i; }).map(function (p) {
-            return '<div class="av pop tap" data-act="swap" data-pid="' + esc(p.pid) + '" style="--c:' + p.color + '"><span>' + esc(p.avatar) + '</span><b>' + esc(p.name) + '</b></div>';
+            return '<div class="av pop tap" data-act="swap" data-pid="' + esc(p.pid) + '" style="--c:' + p.color + '"><span>' + S.pic(p.avatar) + '</span><b>' + esc(p.name) + '</b></div>';
           }).join('') + '</div></div>';
       }).join('') + '</div><p class="hint tswap">اضغط على أي لاعب عشان تنقله للفريق الثاني</p>';
     }
@@ -221,10 +224,33 @@
       var p = st.players[pid];
       return S.teamsOn(st) && p && (p.team === 0 || p.team === 1) ? '<i class="tdot" style="background:' + S.TEAMS[p.team].c + '"></i>' : '';
     }
+    /* زر الخروج: يطلع نافذة تأكيد، يا يرجع لقائمة الألعاب يا يطلع للصفحة الرئيسية */
+    function exitBtn(cls) { return '<button class="exit-btn' + (cls ? ' ' + cls : '') + '" data-act="exit" aria-label="خروج"><span>✕</span>خروج</button>'; }
+    function exitAsk() {
+      var inGame = game.s.phase !== 'lobby' && game.s.phase !== 'menu';
+      setEl.innerHTML = '<div class="settings confirm"><h2>' + (inGame ? 'تبي توقف اللعبة؟' : 'تبي تطلع؟') + '</h2>' +
+        '<p class="set-note">' + (inGame ? 'تقدر ترجع لقائمة الألعاب وتختار لعبة ثانية، أو تطلع للصفحة الرئيسية.' : 'بترجع للصفحة الرئيسية، والغرفة هذي بتنقفل.') + '</p>' +
+        '<div class="confirm-btns">' + (inGame ? '<button class="btn gold" data-act="exit-menu">قائمة الألعاب</button>' : '') +
+        '<button class="btn ' + (inGame ? 'ghost' : 'gold') + '" data-act="exit-home">الصفحة الرئيسية</button>' +
+        '<button class="btn ghost" data-act="settings-close">' + (inGame ? 'كمّل اللعب' : 'لا، خلني') + '</button></div></div>';
+    }
+    /* الشاشة الرئيسية: دعاء أو ذكر يتغيّر كل مرة، وتحته وقت الصلاة الجاية كبير */
+    var duaPick = S.Dua ? S.Dua.pick() : null;
+    function homeCard() {
+      if (!S.Prayer) return '';
+      var now = Date.now(), nx = S.Prayer.next(now), c = S.Adhan.city(), all = S.Prayer.today(now);
+      return '<section class="home-card">' + (duaPick ? '<div class="dua"><p>' + esc(duaPick.t) + '</p><small>' + esc(duaPick.s) + '</small></div>' : '') +
+        '<div class="pray-next"><span class="pn-lbl">الصلاة الجاية في ' + esc(c[1]) + '</span>' +
+        '<b class="pn-name">' + esc(nx.n) + '</b><b class="pn-time">' + S.Adhan.fmt(nx.t) + '</b>' +
+        '<span class="pn-left">' + S.Adhan.left(nx.t - now) + '</span></div>' +
+        '<div class="pray-row">' + all.map(function (p) {
+          return '<span class="' + (p.k === nx.k && Math.abs(p.t - nx.t) < 60000 ? 'on' : '') + '"><em>' + esc(p.n) + '</em>' + S.Adhan.fmt(p.t).replace(/ /g, '&nbsp;') + '</span>';
+        }).join('') + '</div></section>';
+    }
     function lobby(st) {
       var ps = S.sortedPlayers(st);
       var code = String(st.code).split('').map(function (d, i) { return '<span class="tile" style="animation-delay:' + (i * 0.12) + 's">' + esc(d) + '</span>'; }).join('');
-      return soundBtns() + '<header class="brand"><h1 class="logo big">سمرة</h1><p class="sub">مسابقات ليالي رمضان، للعايلة والربع</p></header>' +
+      return exitBtn('corner') + soundBtns() + '<header class="brand"><h1 class="logo big">سمرة</h1><p class="sub">مسابقات ليالي رمضان، للعايلة والربع</p></header>' +
         '<div class="lobby"><section class="card join"><h2>ادخلوا من جوالاتكم</h2>' +
         '<div class="join-row">' + (opt.joinUrl ? '<div class="qr"></div>' : '') +
         '<div class="join-text"><p>' + esc(opt.joinText || 'امسحوا الرمز بالكاميرا، أو افتحوا الرابط واكتبوا رمز الغرفة.') + '</p>' +
@@ -268,7 +294,7 @@
       var last = st.qIndex + 1 >= st.total;
       var action = st.phase === 'reveal' ? '<button class="btn gold" data-act="next">' + (last ? 'النتيجة النهائية' : 'السؤال التالي') + '</button>' : '';
       var timed = st.phase === 'question' || st.phase === 'answering';
-      return '<div class="topbar"><span class="logo sm">سمرة</span><span class="pill">' + esc(S.modeById(st.mode).name) + '</span>' +
+      return '<div class="topbar">' + exitBtn() + '<span class="logo sm">سمرة</span><span class="pill">' + esc(S.modeById(st.mode).name) + '</span>' +
         '<span class="pill soft">سؤال ' + (st.qIndex + 1) + ' من ' + st.total + '</span>' + goldPill(st) + '<span class="grow"></span>' +
         (timed ? ring(st.phase === 'answering') : '') +
         soundBtns() + '</div>' +
@@ -277,7 +303,7 @@
         '<aside class="board"><h3>النقاط</h3>' + teamBar(st) + ps.map(function (p, i) {
           var cls = 'row' + (st.phase === 'answering' && st.buzzedBy === p.pid ? ' buzzing' : '') +
             (st.phase !== 'reveal' && locked.indexOf(p.pid) >= 0 ? ' locked' : '');
-          return '<div class="' + cls + '" style="--c:' + p.color + '"><span class="rank">' + (i + 1) + '</span><span class="ava">' + esc(p.avatar) +
+          return '<div class="' + cls + '" style="--c:' + p.color + '"><span class="rank">' + (i + 1) + '</span><span class="ava">' + S.pic(p.avatar) +
             '</span><span class="nm">' + tdot(st, p.pid) + esc(p.name) + '</span><span class="sc">' + p.score + '</span></div>';
         }).join('') + '</aside></div>';
     }
@@ -285,7 +311,7 @@
       var ps = S.sortedPlayers(st), top = ps.slice(0, 3);
       var pod = [1, 0, 2].filter(function (i) { return top[i]; }).map(function (i) {
         var p = top[i];
-        return '<div class="pod p' + (i + 1) + '" style="--c:' + p.color + '"><div class="ava big">' + esc(p.avatar) + '</div><b>' + esc(p.name) +
+        return '<div class="pod p' + (i + 1) + '" style="--c:' + p.color + '"><div class="ava big">' + S.pic(p.avatar) + '</div><b>' + esc(p.name) +
           '</b><span class="sc">' + p.score + '</span><div class="block">' + (i + 1) + '</div></div>';
       }).join('');
       var teams = S.teamsOn(st), tt = teams ? S.teamTotals(st) : null, tw = tt && tt[0].score !== tt[1].score ? tt[tt[0].score > tt[1].score ? 0 : 1] : null;
@@ -295,7 +321,7 @@
       }).join('') + '</div>' : '';
       var bd = (st.badges || []).map(function (b) {
         var p = st.players[b.pid], m = S.BADGES[b.id]; if (!p || !m) return '';
-        return '<div class="badge"><span class="bi">' + m.i + '</span><b>' + esc(m.n) + '</b><small>' + esc(p.avatar) + ' ' + esc(p.name) + '</small><em>' + esc(b.d) + '</em></div>';
+        return '<div class="badge"><span class="bi">' + S.pic(m.i) + '</span><b>' + esc(m.n) + '</b><small>' + S.pic(p.avatar) + ' ' + esc(p.name) + '</small><em>' + esc(b.d) + '</em></div>';
       }).join('');
       return soundBtns() + '<header class="brand sm"><h1 class="logo">سمرة</h1><p class="sub">' + sub + '</p></header>' + tres +
         '<div class="podium' + (teams ? ' short' : '') + '">' + pod + '</div><div class="rest">' + ps.slice(3).map(function (p, i) {
@@ -306,12 +332,12 @@
     function menu(st) {
       var n = Object.keys(st.players).length;
       S.Family.sync();
-      return soundBtns() + '<header class="brand sm"><h1 class="logo">سمرة</h1><p class="sub">وش نلعب الحين؟</p></header><div class="modes">' +
+      return exitBtn('corner') + soundBtns() + '<header class="brand sm"><h1 class="logo">سمرة</h1><p class="sub">وش نلعب الحين؟</p></header><div class="modes">' +
         S.MODES.map(function (m) {
           var ok = m.ready && n >= (m.min || 1);
-          return '<button class="mode' + (ok ? '' : ' off') + '"' + (ok ? ' data-act="mode" data-id="' + m.id + '"' : ' disabled') + '><span class="mi">' + m.icon +
+          return '<button class="mode' + (ok ? '' : ' off') + '"' + (ok ? ' data-act="mode" data-id="' + m.id + '"' : ' disabled') + '><span class="mi">' + S.pic(m.icon) +
             '</span><b>' + esc(m.name) + '</b><small>' + (!m.ready ? esc(m.offText || 'قريباً') : ok ? esc(m.desc) : 'تحتاج لاعبين اثنين على الأقل') + '</small></button>';
-        }).join('') + '</div>';
+        }).join('') + '</div>' + homeCard();
     }
     /* شاشة الرسم: تنبني مرة لكل رسمة، وبعدها نحدّث الأجزاء بس عشان ما تنمسح اللوحة */
     var drawKey = '', belowKey = '';
@@ -319,7 +345,7 @@
       var ps = S.sortedPlayers(st), solved = st.solved || [];
       return '<h3>النقاط</h3>' + teamBar(st) + ps.map(function (p, i) {
         var mark = p.pid === st.drawer ? ' ✏️' : solved.indexOf(p.pid) >= 0 ? ' ✅' : '';
-        return '<div class="row' + (p.pid === st.drawer ? ' buzzing' : '') + '" style="--c:' + p.color + '"><span class="rank">' + (i + 1) + '</span><span class="ava">' + esc(p.avatar) +
+        return '<div class="row' + (p.pid === st.drawer ? ' buzzing' : '') + '" style="--c:' + p.color + '"><span class="rank">' + (i + 1) + '</span><span class="ava">' + S.pic(p.avatar) +
           '</span><span class="nm">' + tdot(st, p.pid) + esc(p.name) + mark + '</span><span class="sc">' + p.score + '</span></div>';
       }).join('') + '<h3 class="fh">التخمينات</h3><div class="feed">' + (st.feed || []).slice().reverse().map(function (f) {
         var p = st.players[f.pid]; if (!p) return '';
@@ -341,7 +367,7 @@
     var UNIT = { draw: 'رسمة', pic: 'صورة', emoji: 'لغز' };
     function clueHTML(st) {
       var c = st.clue || { e: '' };
-      if (st.mode === 'pic') return '<div class="clue pic"><span class="pglyph" style="--fx:' + (c.fx || 0) + '%;--fy:' + (c.fy || 0) + '%">' + esc(c.e) + '</span></div>';
+      if (st.mode === 'pic') return '<div class="clue pic"><span class="pglyph" style="--fx:' + (c.fx || 0) + '%;--fy:' + (c.fy || 0) + '%">' + S.pic(c.e) + '</span></div>';
       return '<div class="clue emo"><span class="eglyph">' + esc(c.e) + '</span></div>';
     }
     function drawScreen(st) {
@@ -349,7 +375,7 @@
       var lead = st.mode === 'pic' ? '🔍 وش الصورة؟' : st.mode === 'emoji' ? '😎 وش معناها؟' + (st.clue && st.clue.cat ? ' <small class="ccat">' + esc(st.clue.cat) + '</small>' : '') : '🎨 ' + who;
       var head = st.phase === 'reveal' ? '<span class="dwho">' + (st.mode === 'draw' ? 'الكلمة' : 'الجواب') + ': <b class="dword">' + esc(st.word) + '</b></span>' :
         '<span class="dwho">' + lead + '</span><span class="dhint-wrap">' + S.hintHTML(st.hint) + '</span>';
-      return '<div class="topbar"><span class="logo sm">سمرة</span><span class="pill">' + esc(S.modeById(st.mode).name) + '</span>' +
+      return '<div class="topbar">' + exitBtn() + '<span class="logo sm">سمرة</span><span class="pill">' + esc(S.modeById(st.mode).name) + '</span>' +
         '<span class="pill soft">' + (UNIT[st.mode] || '') + ' ' + (st.qIndex + 1) + ' من ' + st.total + '</span><span class="grow"></span>' +
         (st.phase === 'drawing' ? ring(false) : '') + soundBtns() + '</div>' +
         '<div class="play draw"><section class="dcard ' + st.phase + '"><div class="dhead">' + head + '</div>' +
@@ -426,7 +452,7 @@
       if (rev) body += tf ? ansPanel(st.correct === 0 ? '✅ العبارة صحيحة' : '❌ العبارة خطأ', st.explain) : (st.explain ? ansPanel('هذا الترتيب الصحيح', st.explain) : '');
       var last = st.qIndex + 1 >= st.total;
       var action = rev ? '<button class="btn gold" data-act="next">' + (last ? 'النتيجة النهائية' : 'السؤال التالي') + '</button>' : '';
-      return '<div class="topbar"><span class="logo sm">سمرة</span><span class="pill">' + esc(S.modeById(st.mode).name) + '</span>' +
+      return '<div class="topbar">' + exitBtn() + '<span class="logo sm">سمرة</span><span class="pill">' + esc(S.modeById(st.mode).name) + '</span>' +
         '<span class="pill soft">سؤال ' + (st.qIndex + 1) + ' من ' + st.total + '</span>' + goldPill(st) + '<span class="grow"></span>' +
         (rev ? '' : ring(false)) + soundBtns() + '</div>' +
         '<div class="play"><section class="qcard simul ' + st.phase + '">' + (q.cat ? '<span class="cat">' + esc(q.cat) + '</span>' : '') +
@@ -434,7 +460,7 @@
         '<div class="status-row"><p class="status">' + status + '</p>' + action + '</div></section>' +
         '<aside class="board"><h3>النقاط</h3>' + teamBar(st) + ps.map(function (p, i) {
           var r = res[p.pid], mark = rev ? (r && r.ok ? ' ✅' : r && r.delta ? ' ½' : ' ❌') : ans.indexOf(p.pid) >= 0 ? ' ✔️' : '';
-          return '<div class="row" style="--c:' + p.color + '"><span class="rank">' + (i + 1) + '</span><span class="ava">' + esc(p.avatar) +
+          return '<div class="row" style="--c:' + p.color + '"><span class="rank">' + (i + 1) + '</span><span class="ava">' + S.pic(p.avatar) +
             '</span><span class="nm">' + tdot(st, p.pid) + esc(p.name) + mark + '</span><span class="sc">' + (rev && r && r.delta ? '<small class="plus">+' + r.delta + '</small> ' : '') + p.score + '</span></div>';
         }).join('') + '</aside></div>';
     }
@@ -448,6 +474,7 @@
       var now = Date.now(), mg = nextMaghrib(now), c = S.Adhan.city();
       chipTxt = '🌙 <span class="ac-city">المغرب في ' + esc(c[1]) + ' </span>' + S.Adhan.fmt(mg) + (mg > now ? '<span class="ac-left"> · ' + S.Adhan.left(mg - now) + '</span>' : '');
       var el = root.querySelector('.adhan-chip'); if (el) el.innerHTML = chipTxt;
+      var hc = root.querySelector('.home-card'); if (hc) hc.outerHTML = homeCard();
       if (!S.Adhan.active()) return;
       if (now >= mg - 10 * 60000 && now < mg && !shown['b' + mg]) { shown['b' + mg] = 1; showNotice(S.Adhan.NOTES.before); }
       if (now >= mg && now < mg + 20 * 60000 && !shown['a' + mg]) { shown['a' + mg] = 1; showNotice(S.Adhan.NOTES.adhan); }
@@ -469,9 +496,8 @@
     function settings(open) {
       if (!open) { setEl.innerHTML = ''; return; }
       setEl.innerHTML = '<div class="settings"><h2>⚙️ الإعدادات</h2>' +
-        '<label>مدينتك (لوقت المغرب)<select data-set="city">' + opts(S.Adhan.CITIES, S.Adhan.city()[0]) + '</select></label>' +
+        '<label>مدينتك (لأوقات الصلاة)<select data-set="city">' + opts(S.Adhan.CITIES, S.Adhan.city()[0]) + '</select></label>' +
         '<label>تذكير الفطور<select data-set="remind">' + opts([['ramadan', 'في رمضان بس'], ['always', 'كل يوم'], ['off', 'طافي']], S.Adhan.mode()) + '</select></label>' +
-        '<label>الخلفية الموسيقية<select data-set="style">' + opts([['melody', 'لحن رمضاني (عود وقانون ودف)'], ['daf', 'دف بس']], S.Sound.style()) + '</select></label>' +
         (S.Speak.ok() ? '<label>قراءة السؤال بصوت<select data-set="tts">' + opts([['1', 'شغّالة'], ['0', 'طافية']], S.Speak.on() ? '1' : '0') + '</select></label>' : '') +
         '<div class="set-btns"><button class="btn ghost" data-act="family">👨‍👩‍👧 أسئلة العايلة (' + S.Family.list().length + ')</button><button class="btn ghost" data-act="lb">🏆 لوحة الليالي</button></div>' +
         '<div class="set-btns"><button class="btn ghost" data-act="try-before">جرّب تذكير الفطور</button><button class="btn ghost" data-act="try-adhan">جرّب تنبيه الأذان</button>' +
@@ -511,7 +537,7 @@
       if (!rows.length) return '<p class="lb-empty">ما فيه نتايج للحين. العبوا جولة وارجعوا هنا.</p>';
       return '<div class="lb-table"><div class="lb-row lb-head"><span>#</span><span>اللاعب</span><span>النقاط</span><span>' + (night ? 'فاز بجولات' : 'فاز بليالي') +
         '</span><span>' + (night ? 'جولات' : 'ليالي') + '</span><span>أوسمة</span></div>' + rows.slice(0, 12).map(function (r, i) {
-          return '<div class="lb-row' + (i === 0 ? ' first' : '') + '"><span>' + (i === 0 ? '👑' : i + 1) + '</span><span class="lb-nm">' + esc(r.av || '') + ' ' + esc(r.name) +
+          return '<div class="lb-row' + (i === 0 ? ' first' : '') + '"><span>' + (i === 0 ? '👑' : i + 1) + '</span><span class="lb-nm">' + S.pic(r.av || '') + ' ' + esc(r.name) +
             '</span><span class="lb-pts">' + r.pts + '</span><span>' + (night ? r.wins : r.won) + '</span><span>' + (night ? r.games : r.nights) + '</span><span>' + (r.b ? '🏅' + r.b : '-') + '</span></div>';
         }).join('') + '</div>';
     }

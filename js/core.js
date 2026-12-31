@@ -6,6 +6,22 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   };
+  /* صور ثلاثية الأبعاد بدل الإيموجي (Fluent Emoji من مايكروسوفت، رخصة MIT، الملفات داخل img/e).
+     لو الصورة مو موجودة يرجع الإيموجي نفسه */
+  var PICS = {}; '1f308 1f30b 1f319 1f334 1f335 1f339 1f33b 1f33d 1f347 1f349 1f34b 1f34c 1f34d 1f34e 1f353 1f354 1f355 1f366 1f369 1f36f 1f381 1f382 1f388 1f389 1f3a8 1f3af 1f3b8 1f3c6 1f3d4 1f3dc 1f3dd 1f3ee 1f3f0 1f404 1f407 1f408 1f40d 1f40e 1f411 1f412 1f413 1f418 1f419 1f41d 1f41f 1f422 1f427 1f42a 1f42c 1f42f 1f451 1f453 1f48d 1f4a1 1f4da 1f4dc 1f4f1 1f507 1f50a 1f50d 1f511 1f514 1f522 1f525 1f54b 1f54c 1f56f 1f5e3 1f60e 1f680 1f681 1f682 1f697 1f6b2 1f916 1f941 1f955 1f980 1f981 1f982 1f985 1f989 1f98b 1f992 1f9b7 1f9d4 1f9d5 1f9f2 1fa81 231b 23f0 23f1 2600 2602 2615 2693 2696 2699 26bd 26f5 2702 2708 2744 2b50'.split(' ').forEach(function (k) { PICS[k] = 1; });
+  S.picKey = function (e) {
+    var out = [];
+    for (var i = 0; i < String(e).length; i++) {
+      var cp = String(e).codePointAt(i); if (cp > 0xffff) i++;
+      if (cp !== 0xfe0f && cp !== 0x200d) out.push(cp.toString(16));
+    }
+    return out.join('-');
+  };
+  S.pic = function (e, cls) {
+    var k = S.picKey(e);
+    if (!PICS[k]) return S.esc(e);
+    return '<img class="pic' + (cls ? ' ' + cls : '') + '" src="img/e/' + k + '.png" alt="' + S.esc(e) + '" draggable="false">';
+  };
   S.makeCode = function () {
     var c = '';
     for (var i = 0; i < 4; i++) c += Math.floor(Math.random() * 10);
@@ -34,13 +50,15 @@
       var w = box.clientWidth, h = box.clientHeight || (w * 720 / 1280);
       /* الجوال بالطول: الشاشة تصير عمودية وتعبّي الطول كله */
       if (!box.dataset.autoh && h > w * 1.1) {
-        var th = Math.max(1000, Math.round(720 * h / w));
-        stage.classList.add('tall');
-        stage.style.width = '720px'; stage.style.height = th + 'px';
-        stage.style.transform = 'scale(' + Math.min(w / 720, h / th) + ')';
+        /* الجوالات: نخلّي المسرح أضيق عشان كل شي يكبر (الخطوط كانت صغيرة على الآيفون) */
+        var tw = w < 520 ? 580 : 720;
+        var th = Math.max(900, Math.round(tw * h / w));
+        stage.classList.add('tall'); stage.classList.toggle('narrow', tw < 720);
+        stage.style.width = tw + 'px'; stage.style.height = th + 'px';
+        stage.style.transform = 'scale(' + Math.min(w / tw, h / th) + ')';
         return;
       }
-      stage.classList.remove('tall');
+      stage.classList.remove('tall'); stage.classList.remove('narrow');
       stage.style.width = ''; stage.style.height = '';
       var k = box.dataset.autoh ? w / 1280 : Math.min(w / 1280, h / 720);
       stage.style.transform = 'scale(' + k + ')';
@@ -67,7 +85,7 @@
       stars += '<i class="star" style="top:' + (Math.random() * 70).toFixed(1) + '%;left:' + (Math.random() * 100).toFixed(1) +
         '%;animation-delay:' + (Math.random() * 3).toFixed(2) + 's;opacity:' + (0.3 + Math.random() * 0.7).toFixed(2) + '"></i>';
     }
-    return '<div class="sky" aria-hidden="true">' + stars + '<div class="moon"></div>' +
+    return '<div class="sky" aria-hidden="true"><div class="sky-pattern"></div>' + stars + '<div class="moon"></div><div class="skyline"></div>' +
       S.lanternSVG('l1', 'right:70px;') + S.lanternSVG('l2', 'right:170px;height:110px;animation-delay:-1.2s') + '</div>';
   };
   S.drawQR = function (el, url) {

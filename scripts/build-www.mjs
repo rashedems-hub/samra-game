@@ -13,6 +13,8 @@ mkdirSync(join(www, 'vendor', 'fonts'), { recursive: true });
 cpSync(join(root, 'css'), join(www, 'css'), { recursive: true });
 cpSync(join(root, 'js'), join(www, 'js'), { recursive: true });
 cpSync(join(root, 'app'), join(www, 'app'), { recursive: true });
+cpSync(join(root, 'img'), join(www, 'img'), { recursive: true });
+cpSync(join(root, 'audio'), join(www, 'audio'), { recursive: true });
 
 // Firebase (نفس النسخة اللي في الموقع) ومكتبة رمز QR
 for (const f of ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-database-compat.js']) {

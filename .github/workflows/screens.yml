@@ -1,0 +1,27 @@
+name: Screenshots
+
+# Takes phone-size screenshots of the game screens for checking the layout.
+# Builds nothing for the stores and publishes nothing.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check && npm run build
+      - run: npm install --no-save puppeteer-core@23
+      - run: node scripts/shots.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots/

@@ -9,6 +9,12 @@
   var suffix = online ? '' : '&local';
   document.addEventListener('pointerdown', function () { S.Sound.unlock(); }, { once: true });
 
+  /* الرجوع للصفحة الرئيسية من أي مكان (زر الخروج وزر الرجوع) */
+  S.goHome = function () {
+    S.leaving = true;
+    try { S.Sound.stopMusic && S.Sound.stopMusic(); } catch (e) {}
+    location.href = location.pathname + (qs.has('local') ? '?local' : '');
+  };
   if (qs.has('host')) startHost();
   else if (qs.has('join') || qs.has('play')) startPlayer();
   else landing();
@@ -38,7 +44,7 @@
           'وضع التجربة: امسح الرمز أو افتح الرابط في تبويب ثاني بنفس المتصفح.'
       });
       if (S.onHostRoom) S.onHostRoom(joinUrl, t.code, game);
-      window.addEventListener('beforeunload', function (e) { if (game.s.phase !== 'lobby') { e.preventDefault(); e.returnValue = ''; } });
+      window.addEventListener('beforeunload', function (e) { if (game.s.phase !== 'lobby' && !S.leaving) { e.preventDefault(); e.returnValue = ''; } });
     }).catch(function (e) {
       stage.innerHTML = S.skyHTML() + '<div class="msg">ما قدرنا نفتح غرفة (' + S.esc(e && e.message) + '). تأكد من النت وإعدادات Firebase.</div>';
     });
@@ -47,6 +53,6 @@
   function startPlayer() {
     app.className = 'phone-page';
     app.innerHTML = '<div></div>';
-    S.PlayerUI(app.firstChild, online ? function (c) { return S.Firebase.joinPlayer(c); } : S.localJoin, { code: qs.get('join') || '' });
+    S.PlayerUI(app.firstChild, online ? function (c) { return S.Firebase.joinPlayer(c); } : S.localJoin, { code: qs.get('join') || '', onBack: S.goHome });
   }
 })(window.Samra = window.Samra || {});

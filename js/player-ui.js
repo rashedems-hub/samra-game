@@ -6,7 +6,11 @@
     opt = opt || {};
     var sound = opt.sound !== false;
     root.classList.add('phone');
-    root.innerHTML = '<div class="ph-head"><span class="logo sm">سمرة</span><span class="chip"></span></div><div class="ph-body"></div><div class="fx-flash"></div><div class="ph-notice"></div>';
+    root.innerHTML = '<div class="ph-head"><span class="logo sm">سمرة</span><span class="chip"></span>' + (opt.onBack ? '<button class="ph-exit" type="button" aria-label="خروج">✕</button>' : '') + '</div><div class="ph-body"></div><div class="fx-flash"></div><div class="ph-notice"></div>';
+    var exitB = root.querySelector('.ph-exit');
+    if (exitB) exitB.addEventListener('click', function () {
+      if (key === 'join' || window.confirm('تبي تطلع من الغرفة؟')) opt.onBack();
+    });
     var body = root.querySelector('.ph-body'), chip = root.querySelector('.chip'), flashEl = root.querySelector('.fx-flash'), noticeEl = root.querySelector('.ph-notice'), noticeKey = '', noticeGone = '';
     var t = null, s = null, me = null, myPid = null, joining = false, key = '', lastEv = -1, lastQ = -2, picked = null, myRes = null, localDeadline = 0;
 
@@ -16,15 +20,16 @@
     function showJoin(code, name, av, err) {
       key = 'join';
       av = S.AVATARS.indexOf(av) >= 0 ? av : S.AVATARS[0];
-      body.innerHTML = '<form class="join-form" autocomplete="off"><h2>ادخل الغرفة</h2>' +
+      body.innerHTML = '<form class="join-form" autocomplete="off">' + (opt.onBack ? '<button type="button" class="back-btn" data-back><span>→</span> رجوع</button>' : '') + '<h2>ادخل الغرفة</h2>' +
         '<label>رمز الغرفة<input name="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" dir="ltr" placeholder="0000" value="' + esc(code || '') + '"></label>' +
         '<label>اسمك<input name="name" maxlength="14" placeholder="مثلاً: سلطان" value="' + esc(name || '') + '"></label>' +
         '<p class="lbl">اختر شكلك</p><div class="av-pick">' + S.AVATARS.map(function (a) {
-          return '<button type="button" data-av="' + a + '"' + (a === av ? ' class="on"' : '') + '>' + a + '</button>';
+          return '<button type="button" data-av="' + a + '"' + (a === av ? ' class="on"' : '') + '>' + S.pic(a) + '</button>';
         }).join('') + '</div>' + (err ? '<p class="err">' + esc(err) + '</p>' : '') +
         '<button class="btn gold wide" type="submit">ادخل</button></form>';
       var form = body.querySelector('form'), chosen = av;
       form.addEventListener('click', function (e) {
+        if (e.target.closest('[data-back]')) { if (opt.onBack) opt.onBack(); return; }
         var b = e.target.closest('[data-av]'); if (!b) return;
         chosen = b.dataset.av;
         form.querySelectorAll('[data-av]').forEach(function (x) { x.classList.toggle('on', x === b); });
@@ -60,7 +65,7 @@
       localDeadline = Date.now() + ((st.deadline || 0) - (st.hostNow || 0));
       if (st.qIndex !== lastQ) { lastQ = st.qIndex; picked = null; myRes = null; myOrd = []; }
       var tm = S.teamsOn && S.teamsOn(st) && (me.team === 0 || me.team === 1) ? S.TEAMS[me.team] : null;
-      chip.innerHTML = '<span>' + esc(me.avatar) + '</span>' + esc(me.name) + (tm ? ' <i class="tdot" style="background:' + tm.c + '"></i>' : '') + ' <b>' + me.score + '</b>';
+      chip.innerHTML = '<span>' + S.pic(me.avatar) + '</span>' + esc(me.name) + (tm ? ' <i class="tdot" style="background:' + tm.c + '"></i>' : '') + ' <b>' + me.score + '</b>';
       var e = st.event, fresh = null;
       if (e) {
         if (lastEv < 0) lastEv = e.id;
@@ -109,7 +114,7 @@
       var by = st.buzzedBy && st.players[st.buzzedBy];
       var h = '';
       if (v === 'lobby') {
-        h = '<div class="big-ava" style="--c:' + me.color + '">' + esc(me.avatar) + '</div><h2>أهلاً ' + esc(me.name) + '!</h2>' +
+        h = '<div class="big-ava" style="--c:' + me.color + '">' + S.pic(me.avatar) + '</div><h2>أهلاً ' + esc(me.name) + '!</h2>' +
           (S.teamsOn && S.teamsOn(st) && (me.team === 0 || me.team === 1) ? '<p class="pteam" style="--t:' + S.TEAMS[me.team].c + '">' + S.TEAMS[me.team].i + ' أنت في ' + esc(S.TEAMS[me.team].n) + '</p>' : '') +
           '<p>انتظر المضيف يبدأ اللعبة</p><p>في الغرفة ' + Object.keys(st.players).length + ' لاعبين</p>';
       } else if (v === 'buzz') {
@@ -177,7 +182,7 @@
           h += '<p class="pteam" style="--t:' + mt.c + '">' + mt.ic + ' ' + esc(mt.n) + ': ' + (mt.score > ot.score ? 'فريقك فاز! 🎉' : mt.score === ot.score ? 'تعادل 🤝' : 'فاز ' + esc(ot.n)) + '</p>';
         }
         var myB = (st.badges || []).filter(function (b) { return b.pid === myPid && S.BADGES && S.BADGES[b.id]; });
-        if (myB.length) h += '<div class="pbadges">' + myB.map(function (b) { var m = S.BADGES[b.id]; return '<span>' + m.i + ' ' + esc(m.n) + '</span>'; }).join('') + '</div>';
+        if (myB.length) h += '<div class="pbadges">' + myB.map(function (b) { var m = S.BADGES[b.id]; return '<span>' + S.pic(m.i) + ' ' + esc(m.n) + '</span>'; }).join('') + '</div>';
       }
       body.innerHTML = h;
       if (v === 'draw') {
