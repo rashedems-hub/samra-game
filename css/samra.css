@@ -537,3 +537,21 @@ img.pic{width:1em;height:1em;object-fit:contain;vertical-align:-.14em;display:in
 .back-btn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 16px;border-radius:22px;background:rgba(255,255,255,.07);border:1.5px solid rgba(244,196,82,.45);color:var(--ink);font:inherit;font-size:18px;font-weight:800}
 .back-btn span{font-size:20px}
 .ph-exit{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.22);color:var(--ink);font-size:16px;flex:none}
+
+/* تعديلات بعد صور الفحص: زر الخروج ما يتغطى بالفوانيس، والبطاقة كاملة فوق الأزرار */
+.exit-btn.corner{z-index:20;background:rgba(13,16,53,.78)}
+.stage.narrow .exit-btn.corner{top:150px;right:20px}
+.stage:not(.narrow):has(.exit-btn.corner) .lantern.l1{right:180px}
+.stage:not(.narrow):has(.exit-btn.corner) .lantern.l2{right:280px}
+.stage.narrow .host-root:has(.home-card) .mode small{display:none}
+.stage.narrow .host-root:has(.home-card) .mode{padding:14px 6px 12px}
+.stage.narrow .host-root:has(.home-card) .mode .mi{font-size:48px}
+.stage.narrow .home-card{gap:10px;margin-top:14px;padding:18px 18px 16px}
+.stage.narrow .home-card .dua p{font-size:24px;line-height:1.5}
+.stage.narrow .home-card .dua{padding-bottom:12px}
+.stage.narrow .pn-time{font-size:78px}
+.stage.narrow .pn-name{font-size:36px}
+.stage.tall .host-root:has(.home-card){overflow-y:auto;scrollbar-width:none}
+.stage.tall .host-root:has(.home-card)::-webkit-scrollbar{display:none}
+.stage.tall .host-root:has(.home-card) > .snd-btns{position:sticky;bottom:0;margin-top:14px;align-self:flex-start}
+.stage.tall .host-root:has(.home-card){padding-bottom:22px}
