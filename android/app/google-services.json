@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "1014215803855",
+    "firebase_url": "https://samra-game-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "samra-game",
+    "storage_bucket": "samra-game.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1014215803855:android:bb235c5c1e49bbc946c8ba",
+        "android_client_info": {
+          "package_name": "com.rashedems.samra"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1014215803855-nli8j0jm8oktc9jra4l76h5rblhi8aev.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.rashedems.samra",
+            "certificate_hash": "f03dc10a1b326b7432b79a05235cbdbeff3bc9c0"
+          }
+        },
+        {
+          "client_id": "1014215803855-d2af75pse3f3fs7qv8p5h3e34l7irojf.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "__ANDROID_FIREBASE_API_KEY__"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1014215803855-d2af75pse3f3fs7qv8p5h3e34l7irojf.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1014215803855-8sftfnatftdp0ea4fcemufa7vsl58tro.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.rashedems.samra"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

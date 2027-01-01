@@ -53,9 +53,21 @@ jobs:
           cache: gradle
       - run: npm ci
       - run: npm run build && npx cap sync android
-      - name: Stop when the Firebase file is missing
+      # google-services.json is in the repo without its API key; the key comes
+      # from the ANDROID_FIREBASE_API_KEY secret so it never sits in public code.
+      - name: Add the Firebase API key
+        env:
+          KEY: ${{ secrets.ANDROID_FIREBASE_API_KEY }}
         run: |
-          if [ ! -f android/app/google-services.json ]; then echo "::error::android/app/google-services.json is missing: Google sign-in needs it or the app closes on launch"; exit 1; fi
+          if [ -z "$KEY" ]; then echo "::error::Add the ANDROID_FIREBASE_API_KEY secret first (Google sign-in needs it)"; exit 1; fi
+          F=android/app/google-services.json
+          python3 - "$F" <<'PY'
+          import json, os, sys
+          f = sys.argv[1]; d = json.load(open(f))
+          for c in d["client"]:
+              c["api_key"] = [{"current_key": os.environ["KEY"]}]
+          json.dump(d, open(f, "w"))
+          PY
       - name: Stop when the signing secret is missing
         if: env.HAS_KEY != 'true'
         run: |

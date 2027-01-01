@@ -53,16 +53,20 @@ jobs:
           if [ -z "$ASC_KEY_P8" ] || [ -z "$ASC_KEY_ID" ]; then echo "::error::Add the ASC_ISSUER_ID, ASC_KEY_ID and ASC_KEY_P8 secrets first"; exit 1; fi
           mkdir -p "$RUNNER_TEMP/keys"
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
-      # Signed to run locally ("-") only so the entitlements (Sign in with Apple)
-      # stay in the archive; the export step re-signs it for the App Store
-      # through the API key.
+      # Signed at archive time (automatic signing through the API key) so the
+      # Sign in with Apple entitlement stays in the app; the export step then
+      # re-signs it for the App Store.
       - name: Archive
         working-directory: ios/App
         run: |
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            DEVELOPMENT_TEAM=$TEAM_ID CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO PROVISIONING_PROFILE_SPECIFIER= \
+            DEVELOPMENT_TEAM=$TEAM_ID \
             MARKETING_VERSION=${{ inputs.version_name }} CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8" \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
             archive
       - name: Sign and export (upload only when ticked)
         env:
