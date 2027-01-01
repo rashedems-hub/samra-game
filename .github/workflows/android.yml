@@ -60,6 +60,7 @@ jobs:
           KEY: ${{ secrets.ANDROID_FIREBASE_API_KEY }}
         run: |
           if [ -z "$KEY" ]; then echo "::error::Add the ANDROID_FIREBASE_API_KEY secret first (Google sign-in needs it)"; exit 1; fi
+          if [ -n "$KEY" ] && ! printf %s "$KEY" | grep -Eq '^AIza[0-9A-Za-z_-]{35}$'; then echo "::error::ANDROID_FIREBASE_API_KEY looks wrong: paste the whole key (39 characters, starts with AIza, no dots)"; exit 1; fi
           F=android/app/google-services.json
           python3 - "$F" <<'PY'
           import json, os, sys

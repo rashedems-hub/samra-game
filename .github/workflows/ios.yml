@@ -38,6 +38,7 @@ jobs:
           KEY: ${{ secrets.IOS_FIREBASE_API_KEY }}
           UPLOAD: ${{ inputs.upload }}
         run: |
+          if [ -n "$KEY" ] && ! printf %s "$KEY" | grep -Eq '^AIza[0-9A-Za-z_-]{35}$'; then echo "::error::IOS_FIREBASE_API_KEY looks wrong: paste the whole key (39 characters, starts with AIza, no dots)"; exit 1; fi
           P=ios/App/App/GoogleService-Info.plist
           if [ -z "$KEY" ]; then
             if [ "$UPLOAD" = "true" ]; then echo "::error::Add the IOS_FIREBASE_API_KEY secret first (the app would not open without it)"; exit 1; fi
