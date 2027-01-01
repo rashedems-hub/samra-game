@@ -31,6 +31,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build && npx cap sync ios
+      # GoogleService-Info.plist is in the repo without its API key; the key
+      # comes from the IOS_FIREBASE_API_KEY secret so it never sits in public code.
+      - name: Add the Firebase API key
+        env:
+          KEY: ${{ secrets.IOS_FIREBASE_API_KEY }}
+          UPLOAD: ${{ inputs.upload }}
+        run: |
+          P=ios/App/App/GoogleService-Info.plist
+          if [ -z "$KEY" ]; then
+            if [ "$UPLOAD" = "true" ]; then echo "::error::Add the IOS_FIREBASE_API_KEY secret first (the app would not open without it)"; exit 1; fi
+            echo "::warning::IOS_FIREBASE_API_KEY is missing: this build-only check uses a dummy key and must not be installed"
+            KEY=AIzaSyDummyKeyForBuildCheckOnly000000000
+          fi
+          /usr/libexec/PlistBuddy -c "Add :API_KEY string $KEY" "$P"
       - name: Write App Store Connect API key
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -70,6 +84,10 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8" \
             -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
             -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}"
+      - name: Show the app's entitlements
+        if: ${{ !inputs.upload }}
+        run: |
+          cd "$RUNNER_TEMP/export" && unzip -q -o *.ipa -d x && codesign -d --entitlements - x/Payload/*.app 2>/dev/null | grep -A3 -i "applesignin" || echo "NO applesignin entitlement"
       - name: Keep the signed .ipa
         if: ${{ !inputs.upload }}
         uses: actions/upload-artifact@v4

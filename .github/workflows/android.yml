@@ -53,6 +53,9 @@ jobs:
           cache: gradle
       - run: npm ci
       - run: npm run build && npx cap sync android
+      - name: Stop when the Firebase file is missing
+        run: |
+          if [ ! -f android/app/google-services.json ]; then echo "::error::android/app/google-services.json is missing: Google sign-in needs it or the app closes on launch"; exit 1; fi
       - name: Stop when the signing secret is missing
         if: env.HAS_KEY != 'true'
         run: |
