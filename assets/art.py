@@ -37,20 +37,23 @@ def lantern(layer,cx,top,h):
     d.line(P([(15,43),(45,43),(40,95),(20,95),(15,43)]),fill=GOLD,width=max(2,int(3*u)),joint='curve')
     d.rounded_rectangle([cx-12*u,top+95*u,cx+12*u,top+103*u],radius=2*u,fill=GOLD)
     d.polygon(P([(26,103),(34,103),(30,117)]),fill=GOLD)
-def word(layer,text,cx,cy,size):
-    f=ImageFont.truetype('lalezar-arabic-400-normal.ttf',int(size),layout_engine=ImageFont.Layout.RAQM)
+FONT=__import__('os').environ.get('SAMRA_FONT','lalezar-arabic-400-normal.ttf')
+def word(layer,text,cx,cy,size,color=GOLD):
+    f=ImageFont.truetype(FONT,int(size),layout_engine=ImageFont.Layout.RAQM)
     d=ImageDraw.Draw(layer)
     sh=Image.new('RGBA',layer.size,(0,0,0,0)); ImageDraw.Draw(sh).text((cx,cy+size*0.04),text,font=f,fill=(0,0,0,170),anchor='mm',direction='rtl',language='ar')
     layer.alpha_composite(sh.filter(ImageFilter.GaussianBlur(size*0.04)))
-    d.text((cx,cy),text,font=f,fill=GOLD,anchor='mm',direction='rtl',language='ar')
+    d.text((cx,cy),text,font=f,fill=color,anchor='mm',direction='rtl',language='ar')
 def art(W,H,scale=1.0,cy_shift=0.0,with_bg=True,with_word=True):
     base=bg(W,H).convert('RGBA') if with_bg else Image.new('RGBA',(W,H),(0,0,0,0))
     L=Image.new('RGBA',(W,H),(0,0,0,0)); d=ImageDraw.Draw(L)
     S=min(W,H)*scale; ox=(W-S)/2; oy=(H-S)/2+cy_shift*H
     if with_bg: stars(d,W,H,int(40*W/1024),area=(0,0,1,0.55))
-    crescent(L,ox+S*0.63,oy+S*0.36,S*0.22)
-    lantern(L,ox+S*0.30,oy+S*0.10,S*0.40)
-    if with_word: word(L,'سمرة',ox+S*0.5,oy+S*0.76,S*0.30)
+    crescent(L,ox+S*0.63,oy+S*0.33,S*0.21)
+    lantern(L,ox+S*0.30,oy+S*0.07,S*0.38)
+    if with_word:
+        word(L,'سمرة',ox+S*0.5,oy+S*0.675,S*0.29)
+        word(L,'الجلاس',ox+S*0.35,oy+S*0.865,S*0.095,CREAM)
     base.alpha_composite(L); return base
 if __name__=='__main__':
     import os; os.makedirs('out',exist_ok=True)
