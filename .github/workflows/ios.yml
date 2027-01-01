@@ -46,6 +46,15 @@ jobs:
             KEY=AIzaSyDummyKeyForBuildCheckOnly000000000
           fi
           /usr/libexec/PlistBuddy -c "Add :API_KEY string $KEY" "$P"
+      - name: Check the Firebase key works for this app
+        if: ${{ inputs.upload != true }}
+        env:
+          KEY: ${{ secrets.IOS_FIREBASE_API_KEY }}
+        run: |
+          [ -z "$KEY" ] && { echo "no key to check"; exit 0; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Ios-Bundle-Identifier: com.rashedems.samra' -H 'Content-Type: application/json' -d '{"identifier":"test@example.com","continueUri":"http://localhost"}' "https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=$KEY")
+          echo "Firebase answered HTTP $code for the iOS key"
+          [ "$code" = "200" ] || echo "::warning::Firebase refused the iOS key for com.rashedems.samra (HTTP $code)"
       - name: Write App Store Connect API key
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
