@@ -211,7 +211,18 @@
     remove: function () {
       var u = firebase.auth().currentUser;
       if (!u) return Promise.resolve();
-      return u.delete().then(function () { localStorage.removeItem(NAME_KEY); });
+      var uid = u.uid, db = S.Firebase && S.Firebase.db;
+      /* نمسح بيانات اللاعب من قاعدة البيانات أول، وبعدها الحساب نفسه */
+      var wipe = (db && !u.isAnonymous) ? db.ref('users/' + uid).remove().catch(function () {}) : Promise.resolve();
+      return wipe.then(function () { return u.delete(); }).then(function () {
+        localStorage.removeItem(NAME_KEY);
+        try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('samra_user_' + uid) === 0 || k.indexOf('samra_askname_' + uid) === 0) localStorage.removeItem(k); }); } catch (e) {}
+      }, function (err) {
+        /* الحذف ما تم (مثلاً يبي دخول من جديد): نرجّع سجله عشان ما يضيع */
+        try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('samra_user_' + uid) === 0) localStorage.removeItem(k); }); } catch (e) {}
+        if (S.Admin && S.Admin.saveUser) S.Admin.saveUser(u);
+        throw err;
+      });
     },
     nice: nice
   };
