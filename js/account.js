@@ -170,7 +170,9 @@
       var u = A.user(), body = '';
       if (mode === 'me' && u) {
         body = '<h2>حسابك</h2><p class="acct-who">' + esc(A.label(u)) + '</p>' + (u.email && u.displayName ? '<p class="acct-mail" dir="ltr">' + esc(u.email) + '</p>' : '') +
-          '<div class="acct-col"><button class="btn gold" data-a="close">تمام</button><button class="btn ghost" data-a="out">تسجيل خروج</button>' +
+          (S.Admin && S.Admin.role ? '<button class="btn gold adm-open" data-a="admin">🛠️ لوحة التحكم</button>' : '') +
+          '<div class="acct-col"><button class="btn gold" data-a="close">تمام</button><button class="btn ghost" data-a="fb">💬 أرسل اقتراح</button><button class="btn ghost" data-a="out">تسجيل خروج</button>' +
+          '<button class="acct-link acct-uid" data-a="uid">معرّفك: <span dir="ltr">' + esc(u.uid) + '</span> (اضغط للنسخ)</button>' +
           '<button class="acct-link danger" data-a="del-ask">حذف الحساب</button></div>';
       } else if (mode === 'del') {
         body = '<h2>تبي تحذف حسابك؟</h2><p class="acct-note">ينحذف حسابك واسمك من سمرة نهائياً، وتقدر تلعب كضيف بعدها.</p>' +
@@ -189,7 +191,8 @@
         body = '<h2>سجّل دخولك</h2><p class="acct-note">احفظ اسمك على حسابك، وادخل فيه من أي جوال.</p>' +
           '<div class="acct-col">' + socialBtns() + '<button class="acct-btn mail" data-a="signup"><span class="acct-ic">✉️</span><span>التسجيل بالإيميل</span></button>' +
           '<button class="acct-link" data-a="signin">عندي حساب بالإيميل، أبي أسجّل دخول</button>' +
-          '<button class="acct-link skip" data-a="close">العب بدون حساب</button></div>';
+          '<button class="acct-link skip" data-a="close">العب بدون حساب</button>' +
+          (S.Admin ? '<button class="acct-link" data-a="fb">💬 عندك اقتراح؟</button>' : '') + '</div>';
       }
       wrap.innerHTML = '<div class="acct-card" role="dialog" aria-modal="true">' + body +
         (msg ? '<p class="acct-err">' + esc(msg) + '</p>' : '') + (ok ? '<p class="acct-ok">' + esc(ok) + '</p>' : '') +
@@ -206,6 +209,14 @@
       if (!b || busy) return;
       var a = b.getAttribute('data-a');
       if (a === 'close') return close();
+      if (a === 'admin') { close(); return S.Admin.open(); }
+      if (a === 'fb') { close(); return S.Admin.feedbackUI(); }
+      if (a === 'uid') {
+        var id = A.user() ? A.user().uid : '';
+        var done = function () { ok = 'انسخ المعرّف. أرسله للمدير إذا بيعطيك صلاحية إضافة أسئلة.'; draw(); };
+        if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(id).then(done, function () { ok = id; draw(); });
+        ok = id; return draw();
+      }
       if (a === 'pick' || a === 'signup' || a === 'signin' || a === 'me') { mode = a; msg = ''; ok = ''; return draw(); }
       if (a === 'del-ask') { mode = 'del'; msg = ''; return draw(); }
       if (a === 'google') return run(A.google(), function () { close(); });
@@ -229,6 +240,7 @@
       }
       return run(A.signIn(em, pw), function () { close(); });
     });
+    if (S.Admin) { var oRole = S.Admin.onRole; S.Admin.onRole = function (r) { if (oRole) oRole(r); draw(); }; }
     return { open: open, close: close };
   };
 })(window.Samra = window.Samra || {});

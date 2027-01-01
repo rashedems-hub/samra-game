@@ -19,6 +19,61 @@
           ".write": "auth != null && (root.child('rooms/' + $code + '/meta/host').val() === auth.uid || (data.child('open').val() === true && !data.child('pid').exists() && newData.child('pid').val() === auth.uid && !data.child('locked').child(auth.uid).exists()))"
         }
       }
+    },
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "editors": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).exists()",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
+        ".validate": "!newData.exists() || newData.child('n').isString()"
+      }
+    },
+    "stats": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).exists()",
+      "days": {
+        "$day": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['t','p'])"
+          }
+        }
+      },
+      "games": {
+        "$day": {
+          "$id": {
+            ".write": "auth != null && !data.exists() && newData.child('u').val() === auth.uid",
+            ".validate": "newData.child('m').isString() && newData.child('m').val().length <= 20 && newData.child('n').isNumber()"
+          }
+        }
+      }
+    },
+    "users": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).exists()",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
+        ".validate": "!newData.exists() || (newData.child('n').isString() && newData.child('n').val().length <= 40)"
+      }
+    },
+    "feedback": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).exists()",
+      "$id": {
+        ".write": "auth != null && ((!data.exists() && newData.child('u').val() === auth.uid) || (root.child('admins').child(auth.uid).exists() && !newData.exists()))",
+        ".validate": "!newData.exists() || (newData.child('t').isString() && newData.child('t').val().length >= 2 && newData.child('t').val().length <= 600)"
+      }
+    },
+    "bank": {
+      ".read": "auth != null",
+      "$mode": {
+        "$id": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || (root.child('editors').child(auth.uid).exists() && ((!data.exists() && newData.child('by').val() === auth.uid) || (data.child('by').val() === auth.uid && !newData.exists()))))",
+          ".validate": "!newData.exists() || newData.child('by').isString()"
+        }
+      }
     }
   }
 }

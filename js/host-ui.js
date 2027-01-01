@@ -166,6 +166,8 @@
       else if (a === 'lb') { lbTab = b.dataset.t || lbTab; leaderboard(); }
       else if (a === 'lb-clear') { if (confirm('أكيد تبي تمسح سجل كل الليالي؟')) { S.Nights.clear(); leaderboard(); } }
       else if (a === 'family') family('');
+      else if (a === 'feedback') { settings(false); S.Admin.feedbackUI(); }
+      else if (a === 'admin') { settings(false); S.Admin.open(); }
       else if (a === 'fam-del') { S.Family.remove(parseInt(b.dataset.i, 10)); family(''); }
       else if (a === 'fam-add') famAdd();
     });
@@ -334,9 +336,9 @@
       S.Family.sync();
       return exitBtn('corner') + soundBtns() + '<header class="brand sm"><h1 class="logo">سمرة</h1><p class="sub">وش نلعب الحين؟</p></header><div class="modes">' +
         S.MODES.map(function (m) {
-          var ok = m.ready && n >= (m.min || 1);
-          return '<button class="mode' + (ok ? '' : ' off') + '"' + (ok ? ' data-act="mode" data-id="' + m.id + '"' : ' disabled') + '><span class="mi">' + S.pic(m.icon) +
-            '</span><b>' + esc(m.name) + '</b><small>' + (!m.ready ? esc(m.offText || 'قريباً') : ok ? esc(m.desc) : 'تحتاج لاعبين اثنين على الأقل') + '</small></button>';
+          var ok = m.ready && n >= (m.min || 1), fam = m.id === 'family' && !m.ready;
+          return '<button class="mode' + (ok ? '' : ' off') + '"' + (ok ? ' data-act="mode" data-id="' + m.id + '"' : fam ? ' data-act="family"' : ' disabled') + '><span class="mi">' + S.pic(m.icon) +
+            '</span><b>' + esc(m.name) + '</b><small>' + (fam ? 'اضغط واكتبوا ٣ أسئلة' : !m.ready ? esc(m.offText || 'قريباً') : ok ? esc(m.desc) : 'تحتاج لاعبين اثنين على الأقل') + '</small></button>';
         }).join('') + '</div>' + homeCard();
     }
     /* شاشة الرسم: تنبني مرة لكل رسمة، وبعدها نحدّث الأجزاء بس عشان ما تنمسح اللوحة */
@@ -500,6 +502,7 @@
         '<label>تذكير الفطور<select data-set="remind">' + opts([['ramadan', 'في رمضان بس'], ['always', 'كل يوم'], ['off', 'طافي']], S.Adhan.mode()) + '</select></label>' +
         (S.Speak.ok() ? '<label>قراءة السؤال بصوت<select data-set="tts">' + opts([['1', 'شغّالة'], ['0', 'طافية']], S.Speak.on() ? '1' : '0') + '</select></label>' : '') +
         '<div class="set-btns"><button class="btn ghost" data-act="family">👨‍👩‍👧 أسئلة العايلة (' + S.Family.list().length + ')</button><button class="btn ghost" data-act="lb">🏆 لوحة الليالي</button></div>' +
+        (S.Admin ? '<div class="set-btns"><button class="btn ghost" data-act="feedback">💬 أرسل اقتراح</button>' + (S.Admin.role ? '<button class="btn gold" data-act="admin">🛠️ لوحة التحكم</button>' : '') + '</div>' : '') +
         '<div class="set-btns"><button class="btn ghost" data-act="try-before">جرّب تذكير الفطور</button><button class="btn ghost" data-act="try-adhan">جرّب تنبيه الأذان</button>' +
         (fsOk() ? '<button class="btn ghost" data-act="fs">⛶ ملء الشاشة</button>' : '') + '</div>' +
         '<p class="set-note">وقت المغرب محسوب فلكياً لمدينتك، وممكن يفرق دقيقة عن تقويم أم القرى. التذكير يطلع قبل الأذان بعشر دقايق.</p>' +

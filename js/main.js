@@ -38,6 +38,7 @@
     chip.addEventListener('click', function () { ui.open(); });
     show(null);
     S.Account.start().then(function () {
+      if (S.Admin) S.Admin.touch();
       var u = S.Account.user();
       show(u);
       if (!u && !S.Account.seen()) ui.open('pick');
