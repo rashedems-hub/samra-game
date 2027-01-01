@@ -32,7 +32,10 @@
     app.querySelector('.land-btns').after(chip);
     var ui = S.AccountUI(app, show);
     function show(u) {
-      chip.innerHTML = u ? '<span class="acct-dot">' + S.esc((S.Account.label(u) || '؟').trim().charAt(0)) + '</span><b>' + S.esc(S.Account.label(u)) + '</b>' :
+      /* نعرض الاسم المستعار بس، والإيميل ما يطلع هنا أبد */
+      var nk = u ? S.Account.nick(u) : '';
+      chip.innerHTML = u ? (nk ? '<span class="acct-dot">' + S.esc(nk.charAt(0)) + '</span><b>' + S.esc(nk) + '</b>' :
+        '<span class="acct-dot">👤</span><b>✏️ حط اسمك</b>') :
         '<span class="acct-dot">👤</span><b>سجّل دخول</b>';
     }
     chip.addEventListener('click', function () { ui.open(); });
@@ -42,6 +45,7 @@
       var u = S.Account.user();
       show(u);
       if (!u && !S.Account.seen()) ui.open('pick');
+      else if (u && S.Account.needsName(u)) { S.Account.askedName(u); ui.open('name', true); }
     });
   }
 

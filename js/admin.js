@@ -51,15 +51,17 @@
   /* المسجلين: نحفظ الاسم وطريقة الدخول بس، بدون الإيميل */
   function logUser(u) {
     if (!u || u.isAnonymous) return;
-    var k = 'samra_user_' + u.uid;
+    /* الاسم داخل المفتاح: إذا غيّر اسمه ينحفظ الجديد، والإيميل ما ينحفظ أبد */
+    var n = (S.Account && S.Account.nick ? S.Account.nick(u) : '') || 'لاعب';
+    var k = 'samra_user_' + u.uid + ':' + n;
     try { if (localStorage.getItem(k)) return; } catch (e) {}
     var pr = ((u.providerData && u.providerData[0] && u.providerData[0].providerId) || 'password').replace('.com', '');
     var c = Date.parse((u.metadata && u.metadata.creationTime) || '') || Date.now();
-    var n = (S.Account && S.Account.label ? S.Account.label(u) : u.displayName) || 'لاعب';
     db().ref('users/' + u.uid).set({ n: String(n).slice(0, 40), pr: pr, c: c }).then(function () {
       try { localStorage.setItem(k, '1'); } catch (e) {}
     }).catch(noop);
   }
+  A.saveUser = function (u) { if (db()) logUser(u); };
   function checkRole(uid) {
     A.role = ''; A.uid = uid;
     return db().ref('admins/' + uid).once('value').then(function (s) {
@@ -127,7 +129,7 @@
   /* نموذج الاقتراح، لأي لاعب */
   A.feedbackUI = function (err) {
     msg = err || ''; busy = false;
-    var nm = (S.Account && S.Account.user && S.Account.user()) ? S.Account.label(S.Account.user()) : '';
+    var nm = (S.Account && S.Account.user && S.Account.user() && S.Account.nick) ? S.Account.nick(S.Account.user()) : '';
     card('<h2>💬 اقتراحك</h2><p class="acct-note">عندك فكرة لعبة، سؤال، أو شي ما عجبك؟ اكتبه وبيوصلنا.</p>' +
       '<form class="acct-form adm-fb"><label>اسمك (اختياري)<input name="n" maxlength="30" value="' + esc(nm) + '"></label>' +
       '<label>وش ودّك تقول؟<textarea name="t" rows="5" maxlength="600" required></textarea></label>' +
